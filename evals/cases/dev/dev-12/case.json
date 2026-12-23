@@ -1,0 +1,9 @@
+{
+  "id": "dev-12",
+  "language": "python",
+  "kind": "clean",
+  "title": "Add ledger transfer worker with per-account locking",
+  "body": "Adds thread-safe account transfers and a sentinel-controlled queue worker loop.",
+  "answer": null,
+  "notes": "Nested locks look deadlock-prone, but they are always taken in sorted order and self-transfers return early. except Exception looks like a swallowed error, but it logs the failure with its traceback so one bad job does not stop the worker, and balances change only after every check passes. The loop exits on the None sentinel."
+}

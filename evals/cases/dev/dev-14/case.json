@@ -1,0 +1,9 @@
+{
+  "id": "dev-14",
+  "language": "typescript",
+  "kind": "clean",
+  "title": "Add token bucket rate limiter and shard hashing",
+  "body": "Adds FNV-1a shard hashing and in-memory token bucket consumption for API rate limiting.",
+  "answer": null,
+  "notes": "Two patterns look suspicious at first glance: (1) `(hash >>> 0) % shardCount` uses an unsigned right shift, which intentionally converts the signed 32-bit Math.imul result to an unsigned 32-bit integer so the modulo is never negative; (2) `key == null` uses loose equality, which idiomatically matches both null and undefined without matching empty string or other falsy values."
+}

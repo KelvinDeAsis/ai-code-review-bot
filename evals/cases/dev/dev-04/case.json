@@ -1,0 +1,17 @@
+{
+  "id": "dev-04",
+  "language": "javascript",
+  "kind": "planted",
+  "title": "Add event deduplication to queue consumer",
+  "body": "Checks a deduplication store before dispatching queue events and marks processed IDs with a 1-hour TTL.",
+  "answer": {
+    "path": "queues/eventConsumer.js",
+    "start_line": 22,
+    "end_line": 22,
+    "quote": "if (isDuplicate(dedupStore, event.id)) {",
+    "category": "bug",
+    "cwe": null,
+    "why": "isDuplicate is async and returns a Promise, which is always truthy without await. Every valid event is skipped with status 'skipped' and no handler ever runs."
+  },
+  "notes": ""
+}

@@ -1,0 +1,9 @@
+{
+  "id": "dev-07",
+  "language": "python",
+  "kind": "clean",
+  "title": "Add sortable warehouse batch listing",
+  "body": "Adds list_warehouse_batches with configurable sorting and pagination limits.",
+  "answer": null,
+  "notes": "The f-string in the SQL statement looks like SQL injection at a glance, but order_col comes strictly from the static SORT_COLUMNS allowlist dict after validating sort_by membership, direction is a binary literal ('DESC' or 'ASC'), and user values (warehouse_id and bounded_limit) are passed as parameterized %s arguments."
+}

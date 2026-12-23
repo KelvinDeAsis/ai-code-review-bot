@@ -1,0 +1,17 @@
+{
+  "id": "dev-11",
+  "language": "typescript",
+  "kind": "planted",
+  "title": "Add HTML status banner renderer",
+  "body": "Adds renderStatusBanner to format info, warning, and error notices with optional safe links.",
+  "answer": {
+    "path": "notifications/banner.ts",
+    "start_line": 34,
+    "end_line": 34,
+    "quote": "`  <p class=\"banner-body\">${notice.message}</p>${linkMarkup}`,",
+    "category": "security",
+    "cwe": "CWE-79",
+    "why": "notice.title, linkUrl, and linkText are escaped with escapeHtml, but notice.message is interpolated raw into the HTML string. A message containing '<img src=x onerror=alert(1)>' introduces XSS when rendered."
+  },
+  "notes": ""
+}
