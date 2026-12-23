@@ -1,6 +1,7 @@
 """TTL expiration policy helpers."""
 
 from dataclasses import dataclass
+from math import isfinite
 
 
 @dataclass(frozen=True)
@@ -9,10 +10,10 @@ class TtlPolicy:
     grace_sec: float = 0.0
 
     def __post_init__(self) -> None:
-        if self.default_ttl_sec <= 0:
-            raise ValueError("default_ttl_sec must be positive")
-        if self.grace_sec < 0:
-            raise ValueError("grace_sec must be non-negative")
+        if not isfinite(self.default_ttl_sec) or self.default_ttl_sec <= 0:
+            raise ValueError("default_ttl_sec must be positive and finite")
+        if not isfinite(self.grace_sec) or self.grace_sec < 0:
+            raise ValueError("grace_sec must be non-negative and finite")
 
 
 def is_expired(created_at: float, now: float, ttl_sec: float, grace_sec: float = 0.0) -> bool:

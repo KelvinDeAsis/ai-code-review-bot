@@ -3,7 +3,7 @@
   "language": "typescript",
   "kind": "planted",
   "title": "Use millisecond timestamps for room holds",
-  "body": "Switches hold expiry timestamps from whole seconds to milliseconds for higher precision and updates extendHold to accept extraSeconds instead of extraMinutes.",
+  "body": "Improves hold expiry precision and adds methods for releasing holds, purging expired holds, and listing active holds by room.",
   "answer": {
     "path": "bookings/service.ts",
     "start_line": 27,

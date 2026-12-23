@@ -3,7 +3,7 @@
   "language": "python",
   "kind": "clean",
   "title": "Remove empty staging directories after chunk cleanup",
-  "body": "Validates each chunk path via realpath/commonpath and removes the staging directory once all chunks are deleted.",
+  "body": "Validates chunk names and removes a staging directory once all chunks have been deleted.",
   "answer": null,
-  "notes": "Several things look suspicious at first glance but are correct: (1) swallowing FileNotFoundError with continue/pass handles concurrent cleanup workers removing the same chunk or directory without treating it as a failure; (2) the for...else clause runs rmdir only when no chunk triggered the break on OSError/ValueError, so non-empty failed directories are preserved and errors are reported; (3) os.path.commonpath on realpath-normalized absolute paths avoids prefix-collision bugs like /tmp/u1 matching /tmp/u10."
+  "notes": "The for/else removes the directory only after all file removals succeed or the files are already gone. Ignoring FileNotFoundError accommodates concurrent cleanup workers. Chunk removal operates on the named entry, so removing a symbolic link does not remove its target."
 }

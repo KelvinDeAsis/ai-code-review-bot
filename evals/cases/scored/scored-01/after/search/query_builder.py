@@ -11,11 +11,11 @@ VALID_SORT_DIRS = {"asc", "desc"}
 class SearchFilter:
     query: str
     workspace_id: str
+    limit: int = 20
+    offset: int = 0
     tag: str | None = None
     sort_by: str = "updated_at"
     sort_dir: str = "desc"
-    limit: int = 20
-    offset: int = 0
 
 
 def escape_like(value: str) -> str:
@@ -51,7 +51,7 @@ def build_search_sql(filters: SearchFilter) -> tuple[str, list[object]]:
     sql = (
         "SELECT id, title, tag, updated_at FROM documents "
         f"WHERE {' AND '.join(where)} "
-        f"{order_clause} "
+        f"{order_clause}, id ASC "
         "LIMIT %s OFFSET %s"
     )
     params.extend([limit, offset])

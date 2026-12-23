@@ -24,5 +24,8 @@ def delete_avatar(base_dir: str, user_id: str, filename: str) -> bool:
     target = resolve_avatar_path(base_dir, user_id, filename)
     if not target.is_file():
         return False
-    target.unlink()
+    try:
+        target.unlink()
+    except FileNotFoundError:
+        return False
     return True

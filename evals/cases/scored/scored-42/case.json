@@ -6,12 +6,12 @@
   "body": "Adds grace_sec support to TtlPolicy, is_expired, and TtlMemoCache.get so callers can allow a configurable buffer before evicting cached values.",
   "answer": {
     "path": "cache/policy.py",
-    "start_line": 21,
-    "end_line": 21,
+    "start_line": 22,
+    "end_line": 22,
     "quote": "return (now - created_at) < (ttl_sec + grace_sec)",
     "category": "bug",
     "cwe": null,
-    "why": "The comparison operator is inverted from >= to <. Calling set('k', 'v', now=100.0, ttl_sec=300.0) followed by get('k', now=101.0) immediately treats the fresh entry as expired and deletes it, while an old entry at now=999.0 is returned as valid forever."
+    "why": "The comparison is inverted. For an entry created at 100 with a TTL of 300, a first lookup at 101 incorrectly deletes it. If its first lookup is at 999, the cache returns it even though the TTL has elapsed."
   },
   "notes": ""
 }

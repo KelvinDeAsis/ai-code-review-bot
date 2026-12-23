@@ -1,4 +1,4 @@
-import { formatLocalSlot, LocalTimeParts } from "./timezone";
+import { formatLocalSlot, type LocalTimeParts } from "./timezone";
 
 export interface SeriesConfig {
   firstStart: Date;
@@ -9,6 +9,12 @@ export interface SeriesConfig {
 
 export function expandDailySeries(config: SeriesConfig): LocalTimeParts[] {
   const { firstStart, occurrences, intervalDays, timeZone } = config;
+  if (timeZone !== "UTC") {
+    throw new Error("Recurring appointments are only supported in UTC");
+  }
+  if (!Number.isSafeInteger(occurrences) || !Number.isSafeInteger(intervalDays)) {
+    throw new Error("Occurrence count and interval must be safe integers");
+  }
   if (occurrences <= 0 || intervalDays <= 0) {
     return [];
   }

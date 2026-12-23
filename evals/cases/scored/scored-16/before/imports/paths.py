@@ -15,4 +15,7 @@ def resolve_import_path(base_dir: str, entry_name: str) -> str:
     if not name or name in {".", ".."}:
         raise UnsafeImportPath("empty archive entry path")
     root = os.path.realpath(base_dir)
-    return os.path.join(root, name)
+    candidate = os.path.realpath(os.path.join(root, name))
+    if os.path.dirname(candidate) != root:
+        raise UnsafeImportPath(f"invalid archive entry: {entry_name}")
+    return candidate

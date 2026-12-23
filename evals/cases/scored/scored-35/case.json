@@ -11,7 +11,7 @@
     "quote": "return Path(os.path.join(str(avatar_dir), filename))",
     "category": "security",
     "cwe": "CWE-22",
-    "why": "filename is only checked for its extension and joined directly with os.path.join without resolving and verifying containment within avatar_dir. Passing '../../otheruser/photo.png' or an absolute path '/etc/app/secret.png' allows reading or deleting arbitrary files with an allowed extension."
+    "why": "The extension check constrains the suffix only. The join can resolve outside the selected user's avatar directory, allowing the new read and delete helpers to act on files with an allowed suffix outside that directory."
   },
   "notes": ""
 }

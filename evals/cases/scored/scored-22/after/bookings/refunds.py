@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 from decimal import Decimal, ROUND_HALF_UP
 
 DEFAULT_TIERS: tuple[tuple[int, int], ...] = (
@@ -33,7 +33,10 @@ def calculate_refund_cents(
     applied_deductions = [] if deductions_cents is None else deductions_cents
     if any(amount < 0 for amount in applied_deductions):
         raise ValueError("deductions must be non-negative")
-    hours_before = (start_at - cancelled_at).total_seconds() / 3600
+    if any(not 0 <= pct <= 100 for _, pct in tiers):
+        raise ValueError("tier percentages must be in range 0..100")
+    elapsed = start_at.astimezone(timezone.utc) - cancelled_at.astimezone(timezone.utc)
+    hours_before = elapsed.total_seconds() / 3600
     refund_pct = 0
     for min_hours, pct in sorted(tiers, reverse=True):
         if hours_before >= min_hours:

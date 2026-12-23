@@ -1,4 +1,4 @@
-import { formatLocalSlot, isValidTimeZone, LocalTimeParts } from "./timezone";
+import { formatLocalSlot, isValidTimeZone, type LocalTimeParts } from "./timezone";
 
 export interface SeriesConfig {
   firstStart: Date;
@@ -13,6 +13,9 @@ export function expandDailySeries(config: SeriesConfig): LocalTimeParts[] {
   const { firstStart, occurrences, intervalDays, timeZone } = config;
   if (!isValidTimeZone(timeZone)) {
     throw new Error(`Unknown time zone: ${timeZone}`);
+  }
+  if (!Number.isSafeInteger(occurrences) || !Number.isSafeInteger(intervalDays)) {
+    throw new Error("Occurrence count and interval must be safe integers");
   }
   if (occurrences <= 0 || intervalDays <= 0) {
     return [];

@@ -1,10 +1,10 @@
 "use strict";
 
-function buildChargeKey(tenantId, invoiceId, attemptKey = "default") {
+function buildChargeKey(tenantId, invoiceId) {
   if (!tenantId || !invoiceId) {
     throw new Error("tenantId and invoiceId are required");
   }
-  return `charge:${tenantId}:${invoiceId}:${attemptKey}`;
+  return `charge:${tenantId}:${invoiceId}`;
 }
 
 class IdempotencyStore {

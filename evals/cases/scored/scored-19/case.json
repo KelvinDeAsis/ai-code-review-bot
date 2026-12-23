@@ -3,15 +3,15 @@
   "language": "python",
   "kind": "planted",
   "title": "Add configurable sorting to permission audit log query",
-  "body": "Adds sort_by and sort_dir options to list_audit_events so admins can sort audit records by any column in ascending or descending order. Validates sort_dir against ASC and DESC.",
+  "body": "Adds sort options to list_audit_events so admins can reorder audit records from the log view.",
   "answer": {
     "path": "permissions/audit.py",
     "start_line": 48,
     "end_line": 48,
-    "quote": "f\"ORDER BY {sort_by} {direction} LIMIT ? OFFSET ?\"",
+    "quote": "f\"ORDER BY {sort_by} {direction}, id DESC LIMIT ? OFFSET ?\"",
     "category": "security",
     "cwe": "CWE-89",
-    "why": "sort_by is interpolated directly into the SQL ORDER BY clause without checking an allowlist of column names. Passing a crafted value such as \"CASE WHEN (SELECT 1 FROM users WHERE is_admin=1 LIMIT 1)=1 THEN created_at ELSE id END\" lets a caller inject arbitrary SQL."
+    "why": "sort_by is interpolated directly into ORDER BY without restricting it to known columns. SQLite accepts expressions in that position, so a caller can change the query's ordering logic, including making the order depend on data outside the requested audit rows."
   },
   "notes": ""
 }

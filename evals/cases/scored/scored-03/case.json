@@ -11,7 +11,7 @@
     "quote": "return sub.cancel_at_period_end and not sub.has_payment_method",
     "category": "bug",
     "cwe": null,
-    "why": "Uses `and` instead of `or`. A trial with cancel_at_period_end=True and has_payment_method=True, or cancel_at_period_end=False and has_payment_method=False, returns False from should_pause_trial and falls through to the else branch in renewal.py, charging the customer and marking them active."
+    "why": "A due trial should pause if it is scheduled to cancel or has no payment method. Requiring both conditions means trials that meet only one condition reach the charge call and are marked active if the charge succeeds."
   },
   "notes": ""
 }

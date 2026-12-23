@@ -1,4 +1,4 @@
-import crypto from "crypto";
+import { createHmac, timingSafeEqual } from "crypto";
 
 export function verifyWebhookSignature(
   rawBody: string,
@@ -8,14 +8,17 @@ export function verifyWebhookSignature(
   if (!signatureHeader || !secret) {
     return false;
   }
-  const expected = crypto
-    .createHmac("sha256", secret)
+  const expected = createHmac("sha256", secret)
     .update(rawBody, "utf8")
     .digest("hex");
-  const actualBuf = Buffer.from(signatureHeader.trim(), "hex");
+  const normalized = signatureHeader.trim();
+  if (normalized.length !== 64 || /[^0-9a-f]/i.test(normalized)) {
+    return false;
+  }
+  const actualBuf = Buffer.from(normalized, "hex");
   const expectedBuf = Buffer.from(expected, "hex");
   if (actualBuf.length !== expectedBuf.length) {
     return false;
   }
-  return crypto.timingSafeEqual(actualBuf, expectedBuf);
+  return timingSafeEqual(actualBuf, expectedBuf);
 }

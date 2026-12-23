@@ -11,7 +11,7 @@
     "quote": "const noteHtml = metric.note ? `<p class=\"tooltip-note\">${metric.note}</p>` : \"\";",
     "category": "security",
     "cwe": "CWE-79",
-    "why": "label and formattedValue are passed through escapeHtml(), but metric.note is interpolated raw into the HTML string. A note containing '<img src=x onerror=alert(1)>' executes arbitrary script in the dashboard browser context (XSS)."
+    "why": "The optional note is interpolated as HTML while the other fields are escaped. If a caller renders the result as HTML with user-controlled note text, that text can introduce active markup in the dashboard."
   },
   "notes": ""
 }

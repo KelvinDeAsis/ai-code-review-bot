@@ -29,9 +29,10 @@ def build_daily_revenue(
     if end_date < start_date:
         raise ValueError("end_date must not precede start_date")
 
-    tz = ZoneInfo(tz_name)
+    tz = timezone.utc if tz_name == "UTC" else ZoneInfo(tz_name)
+    end_exclusive = end_date + timedelta(days=1)
     window_start = datetime.combine(start_date, time.min, tzinfo=tz)
-    window_end = datetime.combine(end_date + timedelta(days=1), time.min, tzinfo=timezone.utc)
+    window_end = datetime.combine(end_exclusive, time.min, tzinfo=timezone.utc)
 
     totals: dict[str, int] = {}
     current = start_date

@@ -1,7 +1,7 @@
 const { computeRetryDelay } = require("./backoff");
 
 class RetryScheduler {
-  constructor(enqueueFn, { maxEntries = 5000, nowFn = () => Date.now() } = {}) {
+  constructor(enqueueFn, nowFn = () => Date.now(), { maxEntries = 5000 } = {}) {
     if (!Number.isInteger(maxEntries) || maxEntries <= 0) {
       throw new RangeError("maxEntries must be a positive integer");
     }
@@ -16,15 +16,17 @@ class RetryScheduler {
       return null;
     }
     if (this.scheduled.size >= this.maxEntries) {
-      const oldestKey = this.scheduled.keys().next().value;
-      if (oldestKey !== undefined) {
-        this.scheduled.delete(oldestKey);
-      }
+      throw new Error("retry scheduler capacity reached");
     }
     const delayMs = computeRetryDelay(attempt, jitterRatio);
     const runAt = this.nowFn() + delayMs;
     this.scheduled.set(messageId, runAt);
-    this.enqueueFn({ messageId, attempt, runAt });
+    try {
+      this.enqueueFn({ messageId, attempt, runAt });
+    } catch (error) {
+      this.scheduled.delete(messageId);
+      throw error;
+    }
     return runAt;
   }
 

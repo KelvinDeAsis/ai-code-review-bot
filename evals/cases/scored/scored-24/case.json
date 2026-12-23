@@ -3,7 +3,7 @@
   "language": "python",
   "kind": "planted",
   "title": "Resume webhook dispatch from persisted cursor",
-  "body": "Loads the previously saved cursor before dispatching webhook batches and persists progress through DeliveryCursor.checkpoint_id() after the loop completes.",
+  "body": "Loads the saved cursor before dispatching pending webhook batches and persists progress at the end of the run.",
   "answer": {
     "path": "webhooks/cursor.py",
     "start_line": 23,

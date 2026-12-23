@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from zoneinfo import ZoneInfo
 
 
 @dataclass(frozen=True)
@@ -14,6 +15,8 @@ class QuietHours:
     def __post_init__(self) -> None:
         if not (0 <= self.start_hour < 24 and 0 <= self.end_hour < 24):
             raise ValueError("hours must be in range 0..23")
+        if self.timezone_name != "UTC":
+            ZoneInfo(self.timezone_name)
 
 
 def is_quiet_hour(window: QuietHours | None, hour: int) -> bool:

@@ -23,7 +23,8 @@ def verify_request_signature(
     if not provided_signature:
         return False
     expected = compute_signature(payload, signing_secret)
-    return hmac.compare_digest(expected, provided_signature.strip().lower())
+    signature = provided_signature.strip().lower()
+    return signature.isascii() and hmac.compare_digest(expected, signature)
 
 
 def parse_signature_header(header_value: str | None) -> str | None:

@@ -38,3 +38,12 @@ class DunningRunner:
             except RuntimeError:
                 self._failed_ids.append(inv.invoice_id)
         return {"succeeded": succeeded, "failed": list(self._failed_ids)}
+
+
+def run_dunning_batch(
+    tenant_id: str,
+    invoices: list[FailedInvoice],
+    charger: Charger,
+    max_attempts: int = 3,
+) -> dict[str, list[str]]:
+    return DunningRunner(charger, max_attempts).run_for_tenant(tenant_id, invoices)

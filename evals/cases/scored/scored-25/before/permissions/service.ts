@@ -1,8 +1,8 @@
-import { Actor, Folder, hasRoleAtLeast, Role } from "./checks";
+import { hasRoleAtLeast, type Actor, type Folder, type Role } from "./checks";
 
 export interface FolderStore {
-  getFolder(folderId: string): Promise<Folder | null>;
-  saveFolder(folder: Folder): Promise<void>;
+  // Run change and persist its result atomically for this folder.
+  updateFolder(folderId: string, change: (folder: Folder | null) => Folder): Promise<Folder>;
 }
 
 export class FolderPermissionService {
@@ -14,18 +14,18 @@ export class FolderPermissionService {
     targetUserId: string,
     newRole: Role
   ): Promise<Folder> {
-    const folder = await this.store.getFolder(folderId);
-    if (!folder) {
-      throw new Error("Folder not found");
-    }
-    if (actor.orgId !== folder.orgId || !hasRoleAtLeast(actor, "admin")) {
-      throw new Error("Forbidden");
-    }
-    const updated: Folder = {
-      ...folder,
-      members: { ...folder.members, [targetUserId]: newRole },
-    };
-    await this.store.saveFolder(updated);
-    return updated;
+    return this.store.updateFolder(folderId, (folder) => {
+      if (!folder || actor.orgId !== folder.orgId) {
+        throw new Error("Folder not found");
+      }
+      if (
+        !hasRoleAtLeast(actor, "admin") ||
+        (Object.hasOwn(folder.members, targetUserId) &&
+          !hasRoleAtLeast(actor, folder.members[targetUserId]))
+      ) {
+        throw new Error("Forbidden");
+      }
+      return { ...folder, members: { ...folder.members, [targetUserId]: newRole } };
+    });
   }
 }

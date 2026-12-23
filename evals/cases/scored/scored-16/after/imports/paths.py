@@ -21,6 +21,6 @@ def resolve_import_path(base_dir: str, entry_name: str) -> str:
         raise UnsafeImportPath("empty archive entry path")
     root = os.path.realpath(base_dir)
     candidate = os.path.realpath(os.path.join(root, cleaned))
-    if not candidate.startswith(root):
+    if candidate == root or not candidate.startswith(root):
         raise UnsafeImportPath(f"entry escapes staging directory: {entry_name}")
     return candidate

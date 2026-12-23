@@ -21,7 +21,7 @@ def extract_import_batch(archive_path: str, staging_dir: str) -> list[str]:
             if info.file_size > MAX_FILE_BYTES:
                 raise ValueError(f"entry exceeds max size: {info.filename}")
             target = resolve_import_path(staging_dir, info.filename)
-            with zf.open(info, "r") as src, open(target, "wb") as dst:
+            with zf.open(info, "r") as src, open(target, "xb") as dst:
                 while True:
                     chunk = src.read(65536)
                     if not chunk:

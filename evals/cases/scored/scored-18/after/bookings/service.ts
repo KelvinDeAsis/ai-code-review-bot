@@ -1,4 +1,4 @@
-import { createHold, isHoldExpired, RoomHold } from "./holds";
+import { createHold, isHoldExpired, type RoomHold } from "./holds";
 
 export class BookingHoldService {
   private readonly holds = new Map<string, RoomHold>();
@@ -19,8 +19,8 @@ export class BookingHoldService {
       this.holds.delete(id);
       throw new Error(`Hold expired: ${id}`);
     }
-    if (extraSeconds <= 0) {
-      throw new Error("extraSeconds must be positive");
+    if (!Number.isFinite(extraSeconds) || extraSeconds <= 0) {
+      throw new Error("extraSeconds must be finite and positive");
     }
     const updated: RoomHold = {
       ...hold,

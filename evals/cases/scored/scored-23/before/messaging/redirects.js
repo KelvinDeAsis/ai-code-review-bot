@@ -11,7 +11,7 @@ function resolvePostLoginRedirect(nextUrl, fallback = DEFAULT_THREAD_PATH) {
   if (isAllowedThreadPath(nextUrl)) {
     return nextUrl;
   }
-  return fallback;
+  return isAllowedThreadPath(fallback) ? fallback : DEFAULT_THREAD_PATH;
 }
 
 module.exports = {

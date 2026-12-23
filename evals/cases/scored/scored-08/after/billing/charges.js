@@ -2,11 +2,11 @@
 
 const { buildChargeKey } = require("./idempotency");
 
-async function chargeInvoice({ tenantId, invoice, attemptKey, gateway, idempotency }) {
+async function chargeInvoice({ tenantId, invoice, gateway, idempotency }) {
   if (!invoice || invoice.amountCents <= 0) {
     throw new Error("Invoice amount must be positive");
   }
-  const key = buildChargeKey(tenantId, invoice.id, attemptKey);
+  const key = buildChargeKey(tenantId, invoice.id);
   if (idempotency.hasProcessed(key)) {
     const existingChargeId = await idempotency.getRecord(key);
     return { status: "skipped", reason: "already_charged", chargeId: existingChargeId };

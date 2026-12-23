@@ -5,5 +5,5 @@
   "title": "Support null filters and literal prefix matching in search",
   "body": "Allows filtering fields explicitly by None (IS NULL) and adds an optional escaped prefix match on ticket titles.",
   "answer": null,
-  "notes": "Several patterns look risky at first glance but are safe: (1) interpolating `{field}` into SQL is guarded by the `ALLOWED_FIELDS` frozenset allowlist, so only known column names reach SQL; (2) the trailing `%` in `f\"{escape_like(prefix.strip())}%\"` is inside the bound parameter value, not the SQL string itself, while literal `%`, `_`, and `\\` in user input are escaped to match `ESCAPE '\\'`; (3) using the `_MISSING` sentinel distinguishes omitted `prefix` from explicit `None` without mutable default state."
+  "notes": "The field is interpolated only after a strict allowlist check. LIKE wildcards from the supplied prefix are escaped inside the bound parameter, preserving spaces and leaving only the final wildcard active."
 }

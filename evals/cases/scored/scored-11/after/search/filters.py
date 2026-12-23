@@ -2,10 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any
-
 ALLOWED_FIELDS = frozenset({"status", "priority", "assignee_id"})
-_MISSING: Any = object()
 
 
 def escape_like(text: str) -> str:
@@ -14,7 +11,7 @@ def escape_like(text: str) -> str:
 
 def build_filter_clause(
     filters: dict[str, str | None],
-    prefix: object = _MISSING,
+    prefix: str | None = None,
 ) -> tuple[str, list[object]]:
     clauses: list[str] = []
     params: list[object] = []
@@ -29,9 +26,9 @@ def build_filter_clause(
             clauses.append(f"{field} = %s")
             params.append(value)
 
-    if prefix is not _MISSING and isinstance(prefix, str) and prefix.strip():
+    if prefix:
         clauses.append("title LIKE %s ESCAPE '\\'")
-        params.append(f"{escape_like(prefix.strip())}%")
+        params.append(f"{escape_like(prefix)}%")
 
     if not clauses:
         return "1 = 1", []

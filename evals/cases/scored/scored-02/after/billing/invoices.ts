@@ -31,7 +31,6 @@ export function summarizeInvoice(
       items.push({ description: "Plan upgrade proration", amountCents: breakdown.chargeCents });
     }
   }
-  items.sort((a, b) => b.amountCents - a.amountCents);
   const subtotalCents = items.reduce((sum, line) => sum + line.amountCents, 0);
   const taxCents = subtotalCents > 0 ? Math.trunc(subtotalCents * taxRates[region]) : 0;
   return {

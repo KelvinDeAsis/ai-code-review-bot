@@ -6,6 +6,7 @@ from urllib.parse import urlparse
 
 
 def validate_callback_url(raw_url: str) -> str:
+    """Validate a callback URL from deployment configuration."""
     cleaned = raw_url.strip()
     parsed = urlparse(cleaned)
     if parsed.scheme != "https":

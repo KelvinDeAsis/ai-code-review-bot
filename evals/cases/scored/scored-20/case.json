@@ -6,12 +6,12 @@
   "body": "Adds a 60-second in-memory TTL cache in QueueConfigLoader so JobScheduler does not query the backing store on every dispatch check.",
   "answer": {
     "path": "queues/config.js",
-    "start_line": 16,
-    "end_line": 16,
+    "start_line": 17,
+    "end_line": 17,
     "quote": "const cacheKey = queueName;",
     "category": "bug",
     "cwe": null,
-    "why": "The cache key omits tenantId. If tenantA has maxConcurrency=20 for queue 'emails' and is queried first, tenantB (maxConcurrency=2) receives tenantA's cached config for 60 seconds and is allowed to dispatch up to 20 concurrent jobs."
+    "why": "The cache key omits tenantId. If tenantA loads queue 'emails' with maxConcurrency=20 before tenantB loads its own 'emails' queue with maxConcurrency=2, tenantB can use tenantA's cached limit while the entry is fresh."
   },
   "notes": ""
 }

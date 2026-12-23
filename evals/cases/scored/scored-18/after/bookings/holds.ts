@@ -12,8 +12,8 @@ export function createHold(
   ttlSeconds: number,
   nowMs: number = Date.now()
 ): RoomHold {
-  if (ttlSeconds <= 0) {
-    throw new Error("ttlSeconds must be positive");
+  if (!Number.isFinite(ttlSeconds * 1000) || ttlSeconds <= 0) {
+    throw new Error("ttlSeconds must be finite and positive");
   }
   return {
     id,

@@ -11,22 +11,21 @@ export interface StageSummary {
 
 export interface FunnelReport {
   stages: StageSummary[];
-  eventCounts: Record<string, number>;
+  eventCounts: Partial<Record<string, number>>;
 }
 
-export function computeFunnel(events: FunnelEvent[], stages: string[]): FunnelReport {
-  const eventCounts: Record<string, number> = Object.create(null);
+export function computeFunnelReport(events: FunnelEvent[], stages: string[]): FunnelReport {
+  const eventCounts: Partial<Record<string, number>> = Object.create(null);
   for (const event of events) {
     eventCounts[event.stage] = (eventCounts[event.stage] ?? 0) + 1;
   }
-  if (stages.length === 0) {
-    return { stages: [], eventCounts };
-  }
+  return { stages: computeFunnel(events, stages), eventCounts };
+}
+
+export function computeFunnel(events: FunnelEvent[], stages: string[]): StageSummary[] {
   const seenByStage = new Map<string, Set<string>>();
   for (const stage of stages) {
-    if (!seenByStage.has(stage)) {
-      seenByStage.set(stage, new Set<string>());
-    }
+    seenByStage.set(stage, new Set<string>());
   }
   for (const event of events) {
     const bucket = seenByStage.get(event.stage);
@@ -34,14 +33,23 @@ export function computeFunnel(events: FunnelEvent[], stages: string[]): FunnelRe
       bucket.add(event.sessionId);
     }
   }
-  const summaries = stages.map((stage, index) => {
-    const sessions = seenByStage.get(stage)?.size ?? 0;
+  return stages.map((stage, index) => {
+    const current = seenByStage.get(stage);
+    const sessions = current?.size ?? 0;
     if (index === 0) {
       return { stage, sessions, stepConversion: sessions > 0 ? 1 : 0 };
     }
-    const prevSessions = seenByStage.get(stages[index - 1])?.size ?? 0;
-    const stepConversion = prevSessions === 0 ? 0 : sessions / prevSessions;
+    const previous = seenByStage.get(stages[index - 1]);
+    if (!previous?.size || !current) {
+      return { stage, sessions, stepConversion: 0 };
+    }
+    let converted = 0;
+    for (const sessionId of current) {
+      if (previous.has(sessionId)) {
+        converted += 1;
+      }
+    }
+    const stepConversion = converted / previous.size;
     return { stage, sessions, stepConversion };
   });
-  return { stages: summaries, eventCounts };
 }

@@ -5,15 +5,16 @@ function sanitizeRedirectCandidate(value) {
   if (typeof value !== "string") {
     return "";
   }
-  const trimmed = value.trim();
-  if (!trimmed || CONTROL_CHAR_RE.test(trimmed)) {
-    return "";
-  }
-  return trimmed;
+  return value.trim();
 }
 
 function isSafeRelativePath(value) {
-  return value.startsWith("/") && !value.includes("\\");
+  return (
+    typeof value === "string" &&
+    value.startsWith("/") &&
+    !value.includes("\\") &&
+    !CONTROL_CHAR_RE.test(value)
+  );
 }
 
 function resolvePostLoginRedirect(nextUrl, fallback = DEFAULT_THREAD_PATH) {
@@ -21,12 +22,14 @@ function resolvePostLoginRedirect(nextUrl, fallback = DEFAULT_THREAD_PATH) {
   if (isSafeRelativePath(candidate)) {
     return candidate;
   }
-  return fallback;
+  const fallbackPath = sanitizeRedirectCandidate(fallback);
+  return isSafeRelativePath(fallbackPath) ? fallbackPath : DEFAULT_THREAD_PATH;
 }
 
 function buildLoginRedirectUrl(nextUrl, fallback = DEFAULT_THREAD_PATH) {
   const safeNext = resolvePostLoginRedirect(nextUrl, fallback);
-  return `/login?next=${encodeURIComponent(safeNext)}`;
+  const params = new URLSearchParams({ next: safeNext });
+  return `/login?${params}`;
 }
 
 module.exports = {

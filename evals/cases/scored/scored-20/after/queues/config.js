@@ -4,6 +4,7 @@ const DEFAULT_CONFIG = Object.freeze({
 });
 
 const CACHE_TTL_MS = 60000;
+const MAX_CACHED_QUEUES = 1000;
 
 class QueueConfigLoader {
   constructor(store, nowFn = () => Date.now()) {
@@ -17,21 +18,35 @@ class QueueConfigLoader {
     const now = this.nowFn();
     const cached = this.cache.get(cacheKey);
     if (cached && now < cached.expiresAt) {
-      return { ...cached.config };
+      return { ...(await cached.pending) };
     }
+    this.cache.delete(cacheKey);
+    if (this.cache.size >= MAX_CACHED_QUEUES) {
+      this.cache.delete(this.cache.keys().next().value);
+    }
+    const entry = {
+      pending: this.fetchConfig(tenantId, queueName),
+      expiresAt: now + CACHE_TTL_MS,
+    };
+    this.cache.set(cacheKey, entry);
+    try {
+      return { ...(await entry.pending) };
+    } catch (error) {
+      if (this.cache.get(cacheKey) === entry) {
+        this.cache.delete(cacheKey);
+      }
+      throw error;
+    }
+  }
+
+  async fetchConfig(tenantId, queueName) {
     const row = await this.store.getQueueSettings(tenantId, queueName);
-    const config = row
+    return row
       ? {
           maxConcurrency: row.maxConcurrency ?? DEFAULT_CONFIG.maxConcurrency,
           timeoutMs: row.timeoutMs ?? DEFAULT_CONFIG.timeoutMs,
         }
       : { ...DEFAULT_CONFIG };
-    this.cache.set(cacheKey, { config, expiresAt: now + CACHE_TTL_MS });
-    return { ...config };
-  }
-
-  invalidate(queueName) {
-    this.cache.delete(queueName);
   }
 }
 

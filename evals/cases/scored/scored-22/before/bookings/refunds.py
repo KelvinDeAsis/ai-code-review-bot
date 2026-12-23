@@ -22,6 +22,8 @@ def calculate_refund_cents(
     """Calculate the refund amount in cents based on cancellation timing."""
     if total_cents < 0:
         raise ValueError("total_cents must be non-negative")
+    if any(not 0 <= pct <= 100 for _, pct in tiers):
+        raise ValueError("tier percentages must be in range 0..100")
     hours_before = (start_at - cancelled_at).total_seconds() / 3600
     refund_pct = 0
     for min_hours, pct in sorted(tiers, reverse=True):

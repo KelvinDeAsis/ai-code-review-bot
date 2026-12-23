@@ -1,16 +1,16 @@
 "use strict";
 
-const FORMULA_PREFIX = /^[=+\-@\t\r]/;
+const FORMULA_PREFIX = /^(?:\s*[=+\-@＝＋－＠]|[\t\r\n])/u;
 
 function escapeCsvCell(value) {
   if (value === null || value === undefined) {
     return "";
   }
   let text = String(value);
-  if (FORMULA_PREFIX.test(text)) {
-    text = `'${text}`;
+  if (typeof value !== "number" && FORMULA_PREFIX.test(text)) {
+    text = `Text: ${text}`;
   }
-  if (text.includes("\"") || text.includes(",") || text.includes("\n") || text.includes("\r")) {
+  if (/[",;\t\r\n]/.test(text)) {
     return `"${text.replace(/"/g, "\"\"")}"`;
   }
   return text;
@@ -19,8 +19,10 @@ function escapeCsvCell(value) {
 function aggregateByGroup(rows, groupKey, valueKey) {
   const totals = Object.create(null);
   for (const row of rows) {
-    const group = String(row[groupKey] ?? "unknown");
-    const amount = Number(row[valueKey] ?? 0);
+    const groupValue = Object.hasOwn(row, groupKey) ? row[groupKey] : null;
+    const amountValue = Object.hasOwn(row, valueKey) ? row[valueKey] : null;
+    const group = String(groupValue ?? "unknown");
+    const amount = Number(amountValue ?? 0);
     if (!Number.isFinite(amount)) {
       continue;
     }
@@ -35,7 +37,7 @@ function formatCsv(columns, rows) {
   }
   const lines = [columns.map(escapeCsvCell).join(",")];
   for (const row of rows) {
-    lines.push(columns.map((col) => escapeCsvCell(row[col])).join(","));
+    lines.push(columns.map((col) => escapeCsvCell(Object.hasOwn(row, col) ? row[col] : null)).join(","));
   }
   return lines.join("\n");
 }

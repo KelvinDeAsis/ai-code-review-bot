@@ -14,7 +14,12 @@ class RetryScheduler {
     const delayMs = computeRetryDelay(attempt);
     const runAt = this.nowFn() + delayMs;
     this.scheduled.set(messageId, runAt);
-    this.enqueueFn({ messageId, attempt, runAt });
+    try {
+      this.enqueueFn({ messageId, attempt, runAt });
+    } catch (error) {
+      this.scheduled.delete(messageId);
+      throw error;
+    }
     return runAt;
   }
 

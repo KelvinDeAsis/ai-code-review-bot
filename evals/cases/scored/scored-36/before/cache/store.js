@@ -28,7 +28,7 @@ class CacheStore {
   }
 
   invalidate(namespace, key) {
-    const fullKey = `${namespace}:${key}`;
+    const fullKey = buildCacheKey(namespace, key);
     return this.entries.delete(fullKey);
   }
 }

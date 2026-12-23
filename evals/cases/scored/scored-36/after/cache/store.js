@@ -1,6 +1,6 @@
 "use strict";
 
-const { buildCacheKey } = require("./keys");
+const { buildCacheKey, joinCacheKey } = require("./keys");
 
 class CacheStore {
   constructor(defaultTtlMs = 60000) {
@@ -28,7 +28,7 @@ class CacheStore {
   }
 
   invalidate(namespace, key) {
-    const fullKey = `${String(namespace).trim()}:${String(key).trim()}`;
+    const fullKey = joinCacheKey(String(namespace ?? "").trim(), String(key ?? "").trim());
     return this.entries.delete(fullKey);
   }
 

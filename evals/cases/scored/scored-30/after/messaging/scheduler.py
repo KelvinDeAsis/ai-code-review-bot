@@ -18,7 +18,8 @@ class RecipientPrefs:
 def _local_hour(now_utc: datetime, tz_name: str) -> int:
     if now_utc.tzinfo is None or now_utc.utcoffset() is None:
         now_utc = now_utc.replace(tzinfo=timezone.utc)
-    return now_utc.astimezone(ZoneInfo(tz_name)).hour
+    local_zone = timezone.utc if tz_name == "UTC" else ZoneInfo(tz_name)
+    return now_utc.astimezone(local_zone).hour
 
 
 def filter_deliverable(

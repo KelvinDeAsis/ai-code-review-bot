@@ -6,12 +6,12 @@
   "body": "Clones target attributes with structuredClone and recursively merges nested plain objects from patch payloads.",
   "answer": {
     "path": "inventory/attributes.js",
-    "start_line": 10,
-    "end_line": 10,
+    "start_line": 14,
+    "end_line": 14,
     "quote": "if (isPlainObject(incoming) && isPlainObject(target[key])) {",
     "category": "security",
     "cwe": "CWE-1321",
-    "why": "mergeDeep does not reject dangerous keys such as '__proto__', 'constructor', or 'prototype'. Passing JSON.parse('{\"__proto__\":{\"isAdmin\":true}}') to applyAttributePatch mutates Object.prototype globally across the process (prototype pollution)."
+    "why": "The recursive branch reads target[key] without requiring an own property. For the inherited prototype accessor on a normal object, that lookup can return Object.prototype, which the recursive merge then modifies for the entire process."
   },
   "notes": ""
 }

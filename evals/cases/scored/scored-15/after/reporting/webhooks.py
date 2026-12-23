@@ -44,6 +44,9 @@ def register_callback(
     report_id: str,
     raw_url: str,
 ) -> str:
+    report_id = report_id.strip()
+    if not report_id:
+        raise ValueError("report_id is required")
     validated = validate_callback_url(raw_url)
     registry[report_id] = validated
     return validated

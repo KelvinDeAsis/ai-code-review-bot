@@ -5,5 +5,5 @@
   "title": "Include prorated plan change lines in invoice summaries",
   "body": "Adds a proration breakdown helper and optionally appends downgrade credit or upgrade charge lines when summarizing an invoice.",
   "answer": null,
-  "notes": "Three patterns look suspicious at first glance but are correct: (1) creditCents is intentionally negative so subtotalCents subtracts downgrade credits and sorting descending puts charges before credits; (2) Math.trunc rounds toward zero for both positive charges and negative credits, keeping rounding symmetric without over-crediting or over-charging by a cent; (3) taxCents is 0 when subtotalCents <= 0 so a net credit invoice does not assess negative tax, and items is a shallow copy of the caller's readonly array before sort()."
+  "notes": "The signed downgrade credit is intentionally negative so it reduces the subtotal. Truncation rounds toward zero for both charges and credits. A net credit does not incur tax, and copying the readonly input lets the summary append lines without mutating the caller's array."
 }

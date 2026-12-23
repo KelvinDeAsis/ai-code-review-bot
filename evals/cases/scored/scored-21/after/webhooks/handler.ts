@@ -20,7 +20,7 @@ export async function handleWebhook(
     return { status: 401, body: "stale timestamp" };
   }
   const signature = req.headers["x-webhook-signature"];
-  if (!verifyWebhookSignature(req.rawBody, secret, signature)) {
+  if (!verifyWebhookSignature(req.rawBody, timestamp, secret, signature)) {
     return { status: 401, body: "invalid signature" };
   }
   let payload: unknown;

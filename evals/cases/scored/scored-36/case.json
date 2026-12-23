@@ -3,12 +3,12 @@
   "language": "javascript",
   "kind": "planted",
   "title": "Normalize cache keys and add expired entry pruning",
-  "body": "Normalizes cache namespace and key segments in buildCacheKey by trimming whitespace and lowercasing, rejects empty keys, trims keys in invalidate, and adds purgeExpired to CacheStore.",
+  "body": "Accepts case-insensitive cache keys with surrounding whitespace and adds purgeExpired to remove expired entries in bulk.",
   "answer": {
     "path": "cache/store.js",
     "start_line": 31,
     "end_line": 31,
-    "quote": "const fullKey = `${String(namespace).trim()}:${String(key).trim()}`;",
+    "quote": "const fullKey = joinCacheKey(String(namespace ?? \"\").trim(), String(key ?? \"\").trim());",
     "category": "bug",
     "cwe": null,
     "why": "get() and set() delegate to buildCacheKey(), which trims and lowercases both namespace and key. invalidate() only trims without lowercasing, so calling set('Users', 'Alice', v) followed by invalidate('Users', 'Alice') fails to delete 'users:alice' and leaves stale data in cache."

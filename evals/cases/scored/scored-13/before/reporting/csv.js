@@ -17,7 +17,7 @@ function formatCsv(columns, rows) {
   }
   const lines = [columns.map(escapeCsvCell).join(",")];
   for (const row of rows) {
-    lines.push(columns.map((col) => escapeCsvCell(row[col])).join(","));
+    lines.push(columns.map((col) => escapeCsvCell(Object.hasOwn(row, col) ? row[col] : null)).join(","));
   }
   return lines.join("\n");
 }

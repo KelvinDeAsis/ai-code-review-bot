@@ -5,11 +5,7 @@ function isPlainObject(value) {
 }
 
 function applyAttributePatch(target, patch) {
-  const result = { ...target };
-  for (const key of Object.keys(patch)) {
-    result[key] = patch[key];
-  }
-  return result;
+  return { ...target, ...patch };
 }
 
 module.exports = { isPlainObject, applyAttributePatch };

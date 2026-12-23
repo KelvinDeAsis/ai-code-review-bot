@@ -34,3 +34,9 @@ def pallet_tare_grams(pallet_type: str) -> int:
 def grams_to_kg(grams: int) -> float:
     """Convert a mass in grams to kilograms."""
     return grams / 1000.0
+
+
+def validate_pallet_load(sku: str, gross_grams: int, limit_kg: float) -> None:
+    """Reject an indivisible load that cannot fit on an empty pallet."""
+    if grams_to_kg(gross_grams) > limit_kg:
+        raise ValueError(f"Transfer line exceeds pallet gross weight: {sku}")

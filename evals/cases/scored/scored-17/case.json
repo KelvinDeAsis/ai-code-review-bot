@@ -3,7 +3,7 @@
   "language": "javascript",
   "kind": "clean",
   "title": "Switch message retries to capped exponential backoff",
-  "body": "Replaces linear retry delay with capped exponential backoff plus optional bounded jitter, and bounds the in-memory scheduled message map to prevent unbounded growth.",
+  "body": "Replaces linear retry delay with capped exponential backoff plus optional bounded jitter. Scheduling a new retry at capacity raises an error.",
   "answer": null,
-  "notes": "The bitwise shift `1 << Math.min(safeAttempt, MAX_SHIFT)` looks like a classic 32-bit integer shift overflow risk when attempt is very large or negative, but safeAttempt is clamped to >= 0 and Math.min clamps the shift operand to MAX_SHIFT (6), so the shift always produces a positive power of two between 1 and 64. Evicting `this.scheduled.keys().next().value` looks like it might remove an arbitrary key, but JavaScript Map strictly iterates in insertion order, so it deterministically evicts the oldest scheduled entry."
+  "notes": "The bitwise shift `1 << Math.min(safeAttempt, MAX_SHIFT)` looks like a 32-bit shift overflow risk, but the shift operand is clamped between 0 and 6, so it always produces a positive power of two between 1 and 64."
 }

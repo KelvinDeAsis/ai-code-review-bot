@@ -1,23 +1,27 @@
 "use strict";
 
 const fs = require("fs");
+const path = require("path");
 const { resolveStoragePath, resolveTenantDir, resolveTenantFile } = require("./paths");
 
 function readTenantFile(storageRoot, tenantId, filename) {
   const filePath = resolveTenantFile(storageRoot, tenantId, filename);
-  if (!fs.existsSync(filePath)) {
-    const err = new Error("File not found");
-    err.code = "ENOENT";
-    throw err;
+  return readStorageFile(filePath);
+}
+
+function readStorageFile(filePath) {
+  const realPath = fs.realpathSync(filePath);
+  if (path.relative(filePath, realPath) !== "") {
+    throw new Error("Requested path uses a symbolic link");
   }
-  const stat = fs.statSync(filePath);
+  const stat = fs.statSync(realPath);
   if (!stat.isFile()) {
     throw new Error("Requested path is not a regular file");
   }
   return {
     path: filePath,
     size: stat.size,
-    content: fs.readFileSync(filePath),
+    content: fs.readFileSync(realPath),
   };
 }
 
@@ -28,10 +32,8 @@ function readBundleEntries(storageRoot, tenantId, entryPaths) {
   const tenantDir = resolveTenantDir(storageRoot, tenantId);
   return entryPaths.map((entry) => {
     const filePath = resolveStoragePath(tenantDir, entry);
-    return {
-      entry,
-      content: fs.readFileSync(filePath),
-    };
+    const { content } = readStorageFile(filePath);
+    return { entry, content };
   });
 }
 

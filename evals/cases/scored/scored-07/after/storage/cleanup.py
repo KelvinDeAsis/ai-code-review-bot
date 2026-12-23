@@ -18,10 +18,12 @@ class CleanupReport:
 def cleanup_upload_dir(root_dir: str, upload_id: str) -> CleanupReport:
     report = CleanupReport()
     staging_dir = resolve_staging_dir(root_dir, upload_id)
-    if not os.path.isdir(staging_dir):
+    try:
+        names = sorted(os.listdir(staging_dir))
+    except (FileNotFoundError, NotADirectoryError):
         return report
 
-    for name in sorted(os.listdir(staging_dir)):
+    for name in names:
         try:
             path = resolve_chunk_path(staging_dir, name)
             os.remove(path)

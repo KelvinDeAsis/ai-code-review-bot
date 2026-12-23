@@ -1,15 +1,15 @@
 import {
-  Actor,
   canAssignRole,
   canManageFolder,
-  Folder,
   hasRoleAtLeast,
-  Role,
+  type Actor,
+  type Folder,
+  type Role,
 } from "./checks";
 
 export interface FolderStore {
-  getFolder(folderId: string): Promise<Folder | null>;
-  saveFolder(folder: Folder): Promise<void>;
+  // Run change and persist its result atomically for this folder.
+  updateFolder(folderId: string, change: (folder: Folder | null) => Folder): Promise<Folder>;
 }
 
 export class FolderPermissionService {
@@ -21,19 +21,19 @@ export class FolderPermissionService {
     targetUserId: string,
     newRole: Role
   ): Promise<Folder> {
-    const folder = await this.store.getFolder(folderId);
-    if (!folder) {
-      throw new Error("Folder not found");
-    }
-    if (!canManageFolder(actor, folder) || !canAssignRole(actor, newRole)) {
-      throw new Error("Forbidden");
-    }
-    const updated: Folder = {
-      ...folder,
-      members: { ...folder.members, [targetUserId]: newRole },
-    };
-    await this.store.saveFolder(updated);
-    return updated;
+    return this.store.updateFolder(folderId, (folder) => {
+      if (!folder || !canManageFolder(actor, folder)) {
+        throw new Error("Folder not found");
+      }
+      if (
+        !canAssignRole(actor, newRole) ||
+        (Object.hasOwn(folder.members, targetUserId) &&
+          !canAssignRole(actor, folder.members[targetUserId]))
+      ) {
+        throw new Error("Forbidden");
+      }
+      return { ...folder, members: { ...folder.members, [targetUserId]: newRole } };
+    });
   }
 
   async revokeMember(
@@ -41,17 +41,22 @@ export class FolderPermissionService {
     folderId: string,
     targetUserId: string
   ): Promise<Folder> {
-    const folder = await this.store.getFolder(folderId);
-    if (!folder) {
-      throw new Error("Folder not found");
-    }
     if (!hasRoleAtLeast(actor, "admin")) {
       throw new Error("Forbidden");
     }
-    const nextMembers = { ...folder.members };
-    delete nextMembers[targetUserId];
-    const updated: Folder = { ...folder, members: nextMembers };
-    await this.store.saveFolder(updated);
-    return updated;
+    return this.store.updateFolder(folderId, (folder) => {
+      if (!folder) {
+        throw new Error("Folder not found");
+      }
+      if (
+        Object.hasOwn(folder.members, targetUserId) &&
+        !canAssignRole(actor, folder.members[targetUserId])
+      ) {
+        throw new Error("Forbidden");
+      }
+      const nextMembers = { ...folder.members };
+      delete nextMembers[targetUserId];
+      return { ...folder, members: nextMembers };
+    });
   }
 }

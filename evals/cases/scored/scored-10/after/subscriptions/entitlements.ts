@@ -34,13 +34,16 @@ export class EntitlementService {
     if (cached) {
       return cached;
     }
+    const cacheVersion = this.cache.version;
     const planId = await this.repo.getOrgPlan(orgId);
     if (!planId) {
       return null;
     }
     const features = new Set(await this.repo.getPlanFeatures(planId));
     const entry: CachedEntitlements = { planId, features };
-    this.cache.set(orgId, entry);
+    if (this.cache.version === cacheVersion) {
+      this.cache.set(orgId, entry);
+    }
     return entry;
   }
 

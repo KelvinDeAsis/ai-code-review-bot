@@ -3,7 +3,7 @@
   "language": "python",
   "kind": "planted",
   "title": "Allow arbitrary internal paths in post-login redirects",
-  "body": "Generalizes resolve_post_login_redirect to accept any leading-slash relative path without backslashes and supports a configurable fallback path.",
+  "body": "Supports redirect destinations outside the profile and settings sections while keeping the profile page as the default.",
   "answer": {
     "path": "profiles/redirects.py",
     "start_line": 13,
@@ -11,7 +11,7 @@
     "quote": "if candidate.startswith(\"/\") and \"\\\\\" not in candidate:",
     "category": "security",
     "cwe": "CWE-601",
-    "why": "Allows protocol-relative URLs starting with '//' (e.g. raw_next='//attacker.example/login'). Browsers treat '//attacker.example/login' as an external redirect to attacker.example, enabling open redirect phishing attacks."
+    "why": "The leading-slash condition also accepts network-path URLs beginning with two slashes. If used as an HTTP redirect location, the browser can navigate to a host chosen through raw_next."
   },
   "notes": ""
 }

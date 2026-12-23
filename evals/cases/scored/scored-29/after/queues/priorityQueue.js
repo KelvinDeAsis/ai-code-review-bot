@@ -20,10 +20,15 @@ class JobPriorityQueue {
     if (this.items.length >= this.maxSize) {
       throw new Error("queue capacity reached");
     }
+    const enqueuedAt = job.enqueuedAt ?? Date.now();
+    if (!Number.isFinite(enqueuedAt)) {
+      throw new TypeError("enqueuedAt must be a finite timestamp");
+    }
+    const priority = Number(job.priority);
     this.items.push({
       id: job.id,
-      priority: Number(job.priority) || 0,
-      enqueuedAt: job.enqueuedAt,
+      priority: Number.isFinite(priority) ? priority : 0,
+      enqueuedAt,
     });
   }
 
@@ -36,7 +41,7 @@ class JobPriorityQueue {
   }
 
   snapshot() {
-    return this.items.slice().sort(compareJobs);
+    return this.items.slice().sort(compareJobs).map((job) => ({ ...job }));
   }
 
   size() {

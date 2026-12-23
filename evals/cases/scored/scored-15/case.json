@@ -3,7 +3,7 @@
   "language": "python",
   "kind": "planted",
   "title": "Block local hosts in report webhook callback URLs",
-  "body": "Rejects localhost, 127.0.0.1, 0.0.0.0, and .local domains when registering scheduled report callback URLs.",
+  "body": "Lets report owners register their own HTTPS callbacks for scheduled deliveries. Previously, callback URLs came from deployment configuration.",
   "answer": {
     "path": "reporting/webhooks.py",
     "start_line": 18,
@@ -11,7 +11,7 @@
     "quote": "if hostname in BLOCKED_HOSTS or hostname.endswith(\".local\"):",
     "category": "security",
     "cwe": "CWE-918",
-    "why": "Checks only a literal blocklist of three hostnames and '.local' without parsing IP literals or resolving DNS and checking ipaddress ranges (loopback, private, link-local, unspecified). URLs such as 'https://169.254.169.254/latest/meta-data/', 'https://127.0.0.2/admin', 'https://[::1]/', or 'https://10.0.0.5/internal' pass validation and enable SSRF."
+    "why": "The new registration workflow takes callback destinations from report owners instead of deployment configuration. A hostname that is not covered by the literal denylist can still point to a private address, so registration can store an internal destination for scheduled delivery."
   },
   "notes": ""
 }

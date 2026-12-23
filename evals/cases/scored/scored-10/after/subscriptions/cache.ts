@@ -5,6 +5,11 @@ export interface CachedEntitlements {
 
 export class EntitlementCache {
   private readonly entries = new Map<string, CachedEntitlements>();
+  private revision = 0;
+
+  get version(): number {
+    return this.revision;
+  }
 
   get(orgId: string): CachedEntitlements | undefined {
     return this.entries.get(orgId);
@@ -15,6 +20,7 @@ export class EntitlementCache {
   }
 
   delete(key: string): boolean {
+    this.revision += 1;
     return this.entries.delete(key);
   }
 
@@ -23,6 +29,7 @@ export class EntitlementCache {
   }
 
   clear(): void {
+    this.revision += 1;
     this.entries.clear();
   }
 }

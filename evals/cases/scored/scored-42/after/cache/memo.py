@@ -1,6 +1,7 @@
 """In-memory TTL memoization cache."""
 
 from dataclasses import dataclass
+from math import isfinite
 from typing import Any
 
 from cache.policy import TtlPolicy, is_expired
@@ -31,6 +32,6 @@ class TtlMemoCache:
 
     def set(self, key: str, value: Any, now: float, ttl_sec: float | None = None) -> None:
         effective_ttl = self._policy.default_ttl_sec if ttl_sec is None else ttl_sec
-        if effective_ttl <= 0:
-            raise ValueError("ttl_sec must be positive")
+        if not isfinite(effective_ttl) or effective_ttl <= 0:
+            raise ValueError("ttl_sec must be positive and finite")
         self._store[key] = CacheEntry(value=value, created_at=now, ttl_sec=effective_ttl)

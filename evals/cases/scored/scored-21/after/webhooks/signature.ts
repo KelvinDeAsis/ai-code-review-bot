@@ -1,16 +1,16 @@
-import crypto from "crypto";
+import { createHmac, timingSafeEqual } from "crypto";
 
 const MAX_TIMESTAMP_SKEW_SECONDS = 300;
 
 export function isTimestampFresh(
   timestampHeader: string | undefined,
   nowSeconds: number = Math.floor(Date.now() / 1000)
-): boolean {
+): timestampHeader is string {
   if (!timestampHeader) {
     return false;
   }
   const parsed = Number(timestampHeader);
-  if (!Number.isFinite(parsed)) {
+  if (!Number.isSafeInteger(parsed) || String(parsed) !== timestampHeader) {
     return false;
   }
   return Math.abs(nowSeconds - parsed) <= MAX_TIMESTAMP_SKEW_SECONDS;
@@ -18,6 +18,7 @@ export function isTimestampFresh(
 
 export function verifyWebhookSignature(
   rawBody: string,
+  timestamp: string,
   secret: string,
   signatureHeader: string | undefined
 ): boolean {
@@ -30,8 +31,11 @@ export function verifyWebhookSignature(
     return false;
   }
   const normalized = signatureHeader.trim().replace(/^sha256=/, "");
-  const expected = crypto
-    .createHmac("sha256", secret)
+  if (normalized.length !== 64 || /[^0-9a-f]/i.test(normalized)) {
+    return false;
+  }
+  const expected = createHmac("sha256", secret)
+    .update(timestamp + ".", "utf8")
     .update(rawBody, "utf8")
     .digest("hex");
   const actualBuf = Buffer.from(normalized, "hex");
@@ -39,5 +43,5 @@ export function verifyWebhookSignature(
   if (actualBuf.length !== expectedBuf.length) {
     return false;
   }
-  return crypto.timingSafeEqual(actualBuf, expectedBuf);
+  return timingSafeEqual(actualBuf, expectedBuf);
 }

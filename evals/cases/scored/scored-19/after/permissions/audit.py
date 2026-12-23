@@ -45,7 +45,7 @@ def list_audit_events(
     query = (
         "SELECT id, org_id, actor_id, action, target_id, created_at "
         f"FROM permission_audit_events WHERE {where_sql} "
-        f"ORDER BY {sort_by} {direction} LIMIT ? OFFSET ?"
+        f"ORDER BY {sort_by} {direction}, id DESC LIMIT ? OFFSET ?"
     )
     params.extend([safe_limit, safe_offset])
 

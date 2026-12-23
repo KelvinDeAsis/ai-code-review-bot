@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-from inventory.units import PackageSpec, case_weight_grams
+from inventory.units import PackageSpec
 
 
 @dataclass(frozen=True)
@@ -25,6 +25,8 @@ def split_into_pallets(lines: list[TransferLine], max_cases_per_pallet: int) -> 
     for line in lines:
         if line.case_count <= 0:
             raise ValueError(f"Invalid case count for {line.spec.sku}")
+        if line.case_count > max_cases_per_pallet:
+            raise ValueError(f"Transfer line cannot fit on a pallet: {line.spec.sku}")
         if current and current_cases + line.case_count > max_cases_per_pallet:
             pallets.append(current)
             current = []

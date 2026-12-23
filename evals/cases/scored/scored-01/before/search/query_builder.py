@@ -32,7 +32,7 @@ def build_search_sql(filters: SearchFilter) -> tuple[str, list[object]]:
     sql = (
         "SELECT id, title, tag, updated_at FROM documents "
         f"WHERE {' AND '.join(where)} "
-        "ORDER BY updated_at DESC "
+        "ORDER BY updated_at DESC, id ASC "
         "LIMIT %s OFFSET %s"
     )
     params.extend([limit, offset])
