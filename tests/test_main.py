@@ -5,8 +5,9 @@ import pytest
 from fakes import PATCH, FakeModel, finding
 
 from reviewbot.__main__ import main, skip_reason
+from reviewbot.model import GeminiModel
 
-KEY = "sk-ant-secret-key"
+KEY = "AIza-secret-key"
 TOKEN = "ghs_secret_token"
 
 
@@ -18,7 +19,7 @@ def event(**changes):
         "head": {"sha": "abc123", "repo": {"full_name": "o/r"}},
         "base": {"repo": {"full_name": "o/r"}},
     }
-    return {"pull_request": pr | changes}
+    return {"pull_request": pr | changes, "repository": {"private": False}}
 
 
 FORK = {"sha": "abc123", "repo": {"full_name": "someone/r"}}
@@ -39,26 +40,54 @@ DEPENDABOT = {"login": "dependabot[bot]"}
     ],
 )
 def test_skip_rules(changes, key, expected):
-    assert expected in skip_reason("pull_request", event(**changes), key)
+    assert expected in skip_reason("pull_request", event(**changes), key, "false")
 
 
 def test_a_normal_pull_request_is_not_skipped():
-    assert skip_reason("pull_request", event(), KEY) is None
+    assert skip_reason("pull_request", event(), KEY, "false") is None
 
 
 def test_other_events_are_skipped():
-    assert skip_reason("pull_request_target", event(), KEY)
-    assert skip_reason("pull_request", {}, KEY)
+    assert skip_reason("pull_request_target", event(), KEY, "false")
+    assert skip_reason("pull_request", {}, KEY, "false")
+
+
+def private_event(repository, **changes):
+    return event(**changes) | {"repository": repository}
+
+
+PRIVATE = {"private": True}
+
+
+@pytest.mark.parametrize("repository", [PRIVATE, {}, None, {"private": None}])
+@pytest.mark.parametrize("allow", ["false", "", "True", " true", "yes"])
+def test_private_or_unknown_repositories_need_the_setting(repository, allow):
+    reason = skip_reason("pull_request", private_event(repository), KEY, allow)
+    assert "allow-private-repos" in reason and "Google" in reason
+
+
+@pytest.mark.parametrize("repository", [PRIVATE, {}])
+def test_private_repositories_are_reviewed_when_allowed(repository):
+    assert skip_reason("pull_request", private_event(repository), KEY, "true") is None
+
+
+def test_private_rule_order():
+    assert "fork" in skip_reason("pull_request", private_event(PRIVATE, head=FORK), KEY, "false")
+    bot = private_event(PRIVATE, user=DEPENDABOT)
+    assert "Dependabot" in skip_reason("pull_request", bot, KEY, "false")
+    assert "allow-private" in skip_reason("pull_request", private_event(PRIVATE), "", "false")
 
 
 class Run:
     """Run main() against a fake GitHub and a fake model."""
 
-    def __init__(self, tmp_path, model=None, event_data=None, key=KEY, status=200, files=None):
+    def __init__(
+        self, tmp_path, model=None, event_data=None, key=KEY, status=200, allow="false", make=None
+    ):
         self.posted: list[dict] = []
         self.requests: list[httpx.Request] = []
         self.status = status
-        self.files = files or [{"filename": "app.py", "patch": PATCH, "status": "modified"}]
+        self.files = [{"filename": "app.py", "patch": PATCH, "status": "modified"}]
         self.model = model or FakeModel(finding())
         event_path = tmp_path / "event.json"
         event_path.write_text(json.dumps(event_data or event()), encoding="utf-8")
@@ -70,10 +99,13 @@ class Run:
             "GITHUB_STEP_SUMMARY": str(summary),
             "REVIEWBOT_API_KEY": key,
             "REVIEWBOT_GITHUB_TOKEN": TOKEN + "\n",
-            "REVIEWBOT_MODEL": "claude-test",
+            "REVIEWBOT_MODEL": "gemini-test",
+            "REVIEWBOT_ALLOW_PRIVATE_REPOS": allow,
         }
         self.built: list[tuple[str, str]] = []
-        self.code = main(env, transport=httpx.MockTransport(self.handle), make_model=self.make)
+        self.code = main(
+            env, transport=httpx.MockTransport(self.handle), make_model=make or self.make
+        )
         self.summary = summary.read_text(encoding="utf-8")
 
     def make(self, key, model):
@@ -95,7 +127,7 @@ class Run:
 def test_end_to_end_posts_one_review(tmp_path):
     run = Run(tmp_path)
     assert run.code == 0
-    assert run.built == [(KEY, "claude-test")]
+    assert run.built == [(KEY, "gemini-test")]
     [payload] = run.posted
     assert payload["commit_id"] == "abc123"
     assert payload["event"] == "COMMENT"
@@ -112,7 +144,7 @@ def test_zero_findings_posts_nothing(tmp_path):
 
 
 def test_unfinished_review_posts_nothing_and_exits_zero(tmp_path):
-    run = Run(tmp_path, model=FakeModel(finding(), stop_reason="refusal"))
+    run = Run(tmp_path, model=FakeModel(finding(), status="incomplete"))
     assert (run.code, run.posted) == (0, [])
     assert "did not finish" in run.summary
     assert "No problems found" not in run.summary
@@ -145,3 +177,53 @@ def test_unexpected_errors_are_reported_without_secrets(tmp_path, capsys):
     assert "did not finish" in run.summary
     for secret in (KEY, TOKEN):
         assert secret not in run.summary + output.out + output.err
+
+
+def test_private_repository_calls_nothing(tmp_path):
+    run = Run(tmp_path, event_data=private_event(PRIVATE))
+    assert (run.code, run.requests, run.built) == (0, [], [])
+    assert "allow-private-repos" in run.summary
+
+
+def test_allowed_private_repository_is_reviewed(tmp_path):
+    run = Run(tmp_path, event_data=private_event(PRIVATE), allow="true")
+    assert len(run.posted) == 1
+
+
+def test_skips_are_printed_as_notices(tmp_path, capsys):
+    Run(tmp_path, event_data=event(draft=True))
+    assert capsys.readouterr().out == "::notice::Skipped: the pull request is a draft.\n"
+
+
+@pytest.mark.parametrize(("status", "warned"), [("completed", False), ("incomplete", True)])
+def test_warning_only_when_not_finished(tmp_path, capsys, status, warned):
+    Run(tmp_path, model=FakeModel(finding(), status=status))
+    assert ("::warning::" in capsys.readouterr().out) is warned
+
+
+def gemini(handler):
+    return lambda key, model: GeminiModel(key, model, transport=httpx.MockTransport(handler))
+
+
+def test_end_to_end_through_gemini(tmp_path):
+    reply = {
+        "status": "completed",
+        "steps": [
+            {
+                "type": "model_output",
+                "content": [{"type": "text", "text": json.dumps({"findings": [finding()]})}],
+            }
+        ],
+        "usage": {"total_input_tokens": 9, "total_output_tokens": 4, "total_thought_tokens": 2},
+    }
+    run = Run(tmp_path, make=gemini(lambda request: httpx.Response(200, json=reply)))
+    assert [c["line"] for c in run.posted[0]["comments"]] == [3]
+    assert "Tokens: 9 in, 4 out, 2 thinking." in run.summary
+
+
+@pytest.mark.parametrize("key", ["bad\nsecretpart", "secretpart\u00e9"])
+def test_malformed_key_never_appears_in_output(tmp_path, capsys, key):
+    run = Run(tmp_path, key=key, make=gemini(lambda request: httpx.Response(200, json={})))
+    output = capsys.readouterr()
+    assert "did not finish" in run.summary
+    assert "secretpart" not in run.summary + output.out + output.err

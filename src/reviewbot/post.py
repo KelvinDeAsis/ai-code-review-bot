@@ -80,7 +80,10 @@ def render_summary(result: ReviewResult, note: str = "", list_findings: bool = F
     if result.dropped:
         parts.append(f"{result.dropped} findings dropped because they were not on a diff line.")
     if result.input_tokens:
-        parts.append(f"Tokens: {result.input_tokens} in, {result.output_tokens} out.")
+        parts.append(
+            f"Tokens: {result.input_tokens} in, {result.output_tokens} out, "
+            f"{result.thinking_tokens} thinking."
+        )
     if list_findings:
         parts += [
             f"### {clean(f.path, TITLE_LIMIT)}:{f.line}\n\n{_finding_text(f)}"

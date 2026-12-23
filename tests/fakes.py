@@ -33,12 +33,12 @@ class FakeModel:
     def __init__(
         self,
         *findings: dict[str, Any],
-        stop_reason: str | None = "end_turn",
+        status: str = "completed",
         text: str | None = None,
         error: Exception | None = None,
     ) -> None:
         self.text = json.dumps({"findings": list(findings)}) if text is None else text
-        self.stop_reason = stop_reason
+        self.status = status
         self.error = error
         self.requests: list[PullRequest] = []
 
@@ -46,4 +46,6 @@ class FakeModel:
         self.requests.append(pr)
         if self.error:
             raise self.error
-        return ModelReply(self.stop_reason, self.text, input_tokens=100, output_tokens=20)
+        return ModelReply(
+            self.status, self.text, input_tokens=100, output_tokens=20, thinking_tokens=30
+        )

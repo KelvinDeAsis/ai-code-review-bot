@@ -3,19 +3,17 @@
 from dataclasses import dataclass, field, replace
 from typing import Protocol
 
-import anthropic
 from pydantic import ValidationError
 
 from reviewbot.diff import right_side_lines
-from reviewbot.model import Finding, Findings, ModelReply
+from reviewbot.model import Finding, Findings, ModelError, ModelReply
 
 SUPPORTED = (".py", ".js", ".jsx", ".ts", ".tsx")
 
-_STOP_REASONS = {
-    "refusal": "the model declined to review this change",
-    "max_tokens": "the reply was cut off at the output limit",
-    "schema_enforcement_failed": "the reply did not match the required format",
-    "model_context_window_exceeded": "the change is too large for the model",
+_STATUSES = {
+    "incomplete": "the reply was cut off at the output limit",
+    "failed": "Gemini reported that the request failed",
+    "cancelled": "the request was cancelled",
 }
 
 
@@ -44,6 +42,7 @@ class ReviewResult:
     dropped: int = 0  # findings that pointed outside the diff
     input_tokens: int = 0
     output_tokens: int = 0
+    thinking_tokens: int = 0
 
 
 class ModelClient(Protocol):
@@ -70,18 +69,17 @@ def review(pr: PullRequest, model_client: ModelClient) -> ReviewResult:
 
     try:
         reply = model_client.find(replace(pr, files=files))
-    except anthropic.APIStatusError as error:
-        return not_finished(
-            f"Claude API error: {type(error).__name__} ({error.status_code}): {error.message}"
-        )
-    except anthropic.AnthropicError as error:
-        return not_finished(f"Claude API error: {type(error).__name__}")
+    except ModelError as error:
+        return not_finished(str(error))
 
     result.input_tokens = reply.input_tokens
     result.output_tokens = reply.output_tokens
-    if reply.stop_reason != "end_turn":
-        fallback = f"the model stopped unexpectedly ({reply.stop_reason})"
-        return not_finished(_STOP_REASONS.get(reply.stop_reason or "", fallback))
+    result.thinking_tokens = reply.thinking_tokens
+    if reply.status != "completed":
+        fallback = f"the model stopped unexpectedly ({reply.status})"
+        return not_finished(_STATUSES.get(reply.status, fallback))
+    if not reply.text.strip():
+        return not_finished("the model's reply was empty")
     try:
         findings = Findings.model_validate_json(reply.text).findings
     except ValidationError:

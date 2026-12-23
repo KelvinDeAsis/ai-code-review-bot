@@ -1,16 +1,24 @@
 name: AI code review
-description: Comments on likely bugs and security problems in a pull request. It never runs the PR's code.
+description: >-
+  Comments on likely bugs and security problems in a pull request, using Google's Gemini API.
+  It never runs the PR's code. On the free tier, the code sent may be used by Google to improve
+  its products and may be read by people there.
 
 inputs:
-  anthropic-api-key:
-    description: Anthropic API key, from a repository secret.
+  gemini-api-key:
+    description: Gemini API key, from a repository secret.
     required: true
   github-token:
     description: Token used to read the pull request and post the review.
     default: ${{ github.token }}
   model:
-    description: Claude model ID.
-    default: claude-sonnet-5-6
+    description: Gemini model ID.
+    default: gemini-3.5-flash-lite
+  allow-private-repos:
+    description: >-
+      Set to "true" to review a private repository. Free-tier content may be used by Google and
+      read by people there, so do not do this with confidential code.
+    default: "false"
 
 runs:
   using: composite
@@ -35,7 +43,8 @@ runs:
       env:
         PYTHON: ${{ steps.python.outputs.python-path }}
         PYTHONPATH: ${{ github.action_path }}/src
-        REVIEWBOT_API_KEY: ${{ inputs.anthropic-api-key }}
+        REVIEWBOT_API_KEY: ${{ inputs.gemini-api-key }}
         REVIEWBOT_GITHUB_TOKEN: ${{ inputs.github-token }}
         REVIEWBOT_MODEL: ${{ inputs.model }}
+        REVIEWBOT_ALLOW_PRIVATE_REPOS: ${{ inputs.allow-private-repos }}
       run: '"$PYTHON" -P -m reviewbot'

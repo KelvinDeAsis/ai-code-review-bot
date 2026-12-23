@@ -90,6 +90,11 @@ def test_summary_never_calls_an_incomplete_review_clean(review_result):
     assert "No problems found" not in render_summary(review_result)
 
 
+def test_summary_shows_all_three_token_counts():
+    text = render_summary(result(input_tokens=7, output_tokens=3, thinking_tokens=5))
+    assert "Tokens: 7 in, 3 out, 5 thinking." in text
+
+
 def test_summary_can_list_findings_and_cleans_them():
     text = render_summary(
         result(finding(title="hi @octocat")), note="GitHub rejected it.", list_findings=True

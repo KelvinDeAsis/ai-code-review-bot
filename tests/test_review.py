@@ -1,18 +1,15 @@
-import anthropic
-import httpx2
 import pytest
 from fakes import PATCH, FakeModel, finding, pull_request
 
+from reviewbot.model import ModelError
 from reviewbot.review import ChangedFile, review
-
-REQUEST = httpx2.Request("POST", "https://api.anthropic.com/v1/messages")
 
 
 def test_completed_review_returns_findings_and_usage():
     result = review(pull_request(), FakeModel(finding()))
     assert result.completed
     assert [f.line for f in result.findings] == [3]
-    assert (result.input_tokens, result.output_tokens) == (100, 20)
+    assert (result.input_tokens, result.output_tokens, result.thinking_tokens) == (100, 20, 30)
 
 
 def test_findings_off_the_diff_are_dropped_and_counted():
@@ -50,31 +47,36 @@ def test_a_supported_file_without_a_patch_is_reported_as_unreviewed():
 
 
 @pytest.mark.parametrize(
-    "stop_reason",
+    ("status", "expected"),
     [
-        "refusal",
-        "max_tokens",
-        "schema_enforcement_failed",
-        "model_context_window_exceeded",
-        "pause_turn",
-        "something_new",
-        None,
+        ("incomplete", "cut off at the output limit"),
+        ("failed", "failed"),
+        ("cancelled", "cancelled"),
+        ("requires_action", "requires_action"),
+        ("in_progress", "in_progress"),
+        ("requires_continuation", "requires_continuation"),
+        ("something_new", "something_new"),
     ],
 )
-def test_only_end_turn_is_usable(stop_reason):
-    # The text is valid, so only the stop reason can reject it.
-    result = review(pull_request(), FakeModel(finding(), stop_reason=stop_reason))
+def test_only_completed_is_usable(status, expected):
+    # The text is valid, so only the status can reject it.
+    result = review(pull_request(), FakeModel(finding(), status=status))
     assert not result.completed
     assert result.findings == []
-    assert result.reason
+    assert expected in result.reason
     assert result.output_tokens == 20
+
+
+@pytest.mark.parametrize("text", ["", "  \n"])
+def test_an_empty_reply_is_not_finished(text):
+    result = review(pull_request(), FakeModel(text=text))
+    assert not result.completed and "empty" in result.reason
 
 
 @pytest.mark.parametrize(
     "text",
     [
         "not json",
-        "",
         '{"findings": [{"path": "app.py"}]}',
         '{"findings": [], "extra": 1}',
         "[]",
@@ -92,17 +94,7 @@ def test_invalid_field_values_are_not_finished(changes):
     assert not review(pull_request(), FakeModel(finding(**changes))).completed
 
 
-@pytest.mark.parametrize(
-    "error",
-    [
-        anthropic.APITimeoutError(REQUEST),
-        anthropic.APIConnectionError(request=REQUEST),
-        anthropic.InternalServerError(
-            "overloaded", response=httpx2.Response(529, request=REQUEST), body=None
-        ),
-    ],
-)
-def test_api_errors_are_not_finished(error):
-    result = review(pull_request(), FakeModel(error=error))
+def test_a_model_error_is_not_finished_and_says_why():
+    result = review(pull_request(), FakeModel(error=ModelError("the daily limit is used up")))
     assert not result.completed
-    assert type(error).__name__ in result.reason
+    assert result.reason == "the daily limit is used up"

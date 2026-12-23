@@ -1,11 +1,14 @@
-"""The prompt, the output schema and the one Claude call."""
+"""The prompt, the output schema and the one Gemini call."""
 
 import json
+import re
 import secrets
+import time
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
-import anthropic
+import httpx
 from pydantic import BaseModel, ConfigDict, Field
 
 from reviewbot.diff import parse_patch
@@ -13,7 +16,13 @@ from reviewbot.diff import parse_patch
 if TYPE_CHECKING:
     from reviewbot.review import PullRequest
 
-MAX_TOKENS = 16000
+API_URL = "https://generativelanguage.googleapis.com/v1beta/interactions"
+API_REVISION = "2026-05-20"
+MAX_TOKENS = 16000  # covers thinking as well as the reply
+TIMEOUT = httpx.Timeout(180, connect=10)
+
+_SHORT_LIMITS = ("rate_limit_exceeded", "too_many_requests")
+_SAFETY_BLOCKS = ("safety", "jailbreak", "prohibited_content", "blocklist")
 
 SYSTEM_PROMPT = """\
 You review a pull request for real bugs and security problems that the change introduces.
@@ -78,12 +87,17 @@ SCHEMA: dict[str, object] = {
 }
 
 
+class ModelError(Exception):
+    """The model gave no reply. The message is shown to the user and never contains the key."""
+
+
 @dataclass(frozen=True)
 class ModelReply:
-    stop_reason: str | None
+    status: str
     text: str
     input_tokens: int
     output_tokens: int
+    thinking_tokens: int
 
 
 def build_user_message(pr: "PullRequest") -> str:
@@ -102,22 +116,96 @@ def build_user_message(pr: "PullRequest") -> str:
     return "Review this pull request.\n\n" + "\n\n".join(blocks)
 
 
-class ClaudeModel:
-    def __init__(self, client: anthropic.Anthropic, model: str) -> None:
-        self._client = client
+def _error_details(response: httpx.Response) -> tuple[str, str]:
+    try:
+        error = response.json()["error"]
+        return str(error.get("code", "")), str(error.get("message", ""))
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return "", ""
+
+
+def _retry_delay(response: httpx.Response) -> int:
+    header = response.headers.get("retry-after", "")
+    return min(int(header), 60) if re.fullmatch(r"[0-9]{1,9}", header) else 30
+
+
+def _parse_reply(response: httpx.Response) -> ModelReply:
+    try:
+        data: dict[str, Any] = response.json()
+        usage = data.get("usage") or {}
+        return ModelReply(
+            status=str(data["status"]),
+            # Only the model's answer; "thought" and other step types are skipped.
+            text="".join(
+                item["text"]
+                for step in data.get("steps") or []
+                if step.get("type") == "model_output"
+                for item in step.get("content") or []
+                if item.get("type") == "text"
+            ),
+            input_tokens=int(usage.get("total_input_tokens") or 0),
+            output_tokens=int(usage.get("total_output_tokens") or 0),
+            thinking_tokens=int(usage.get("total_thought_tokens") or 0),
+        )
+    except (ValueError, KeyError, TypeError, AttributeError):
+        raise ModelError("Google's reply was not in the expected format") from None
+
+
+class GeminiModel:
+    def __init__(
+        self,
+        api_key: str,
+        model: str,
+        transport: httpx.BaseTransport | None = None,
+        sleep: Callable[[float], None] = time.sleep,
+    ) -> None:
+        self._api_key = api_key
         self._model = model
+        self._transport = transport
+        self._sleep = sleep
 
     def find(self, pr: "PullRequest") -> ModelReply:
-        message = self._client.messages.create(
-            model=self._model,
-            max_tokens=MAX_TOKENS,
-            system=SYSTEM_PROMPT,
-            messages=[{"role": "user", "content": build_user_message(pr)}],
-            output_config={"format": {"type": "json_schema", "schema": SCHEMA}},
-        )
-        return ModelReply(
-            stop_reason=message.stop_reason,
-            text="".join(block.text for block in message.content if block.type == "text"),
-            input_tokens=message.usage.input_tokens,
-            output_tokens=message.usage.output_tokens,
-        )
+        # Checked before sending: HTTP libraries quote a malformed header value in their errors.
+        if not re.fullmatch(r"[!-~]+", self._api_key):
+            raise ModelError("the API key contains spaces or other characters a key cannot have")
+        payload = {
+            "model": self._model,
+            "system_instruction": SYSTEM_PROMPT,
+            "input": build_user_message(pr),
+            "store": False,  # the default keeps the content on Google's side
+            "generation_config": {"max_output_tokens": MAX_TOKENS, "thinking_level": "medium"},
+            "response_format": {"type": "text", "mime_type": "application/json", "schema": SCHEMA},
+        }
+        response = self._post(payload)
+        code, _ = _error_details(response)
+        short_limit = response.status_code == 429 and code in _SHORT_LIMITS
+        if code != "quota_exceeded" and (short_limit or response.status_code == 503):
+            self._sleep(_retry_delay(response))
+            response = self._post(payload)
+        if not response.is_success:
+            raise ModelError(self._explain(response))
+        return _parse_reply(response)
+
+    def _post(self, payload: dict[str, object]) -> httpx.Response:
+        headers = {"x-goog-api-key": self._api_key, "Api-Revision": API_REVISION}
+        try:
+            with httpx.Client(timeout=TIMEOUT, transport=self._transport) as client:
+                return client.post(API_URL, headers=headers, json=payload)
+        except httpx.TimeoutException:
+            raise ModelError("the request to Gemini timed out") from None
+        except httpx.HTTPError as error:
+            raise ModelError(f"could not connect to Gemini ({type(error).__name__})") from None
+
+    def _explain(self, response: httpx.Response) -> str:
+        status = response.status_code
+        code, message = _error_details(response)
+        if status == 400 and code in _SAFETY_BLOCKS:
+            return f"Google's safety filter blocked the request ({code})"
+        if status == 429 and code == "quota_exceeded":
+            return "the free daily limit is used up; it resets at midnight Pacific time"
+        if status == 429 and code in _SHORT_LIMITS:
+            return "the per-minute limit was still exceeded after one retry"
+        if status in (401, 403):
+            return f"the Gemini API key was rejected (HTTP {status})"
+        details = f"{code} {message}".replace(self._api_key, "[key]").strip()
+        return f"Gemini API error (HTTP {status}) {details}".strip()
