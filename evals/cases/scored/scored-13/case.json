@@ -1,0 +1,9 @@
+{
+  "id": "scored-13",
+  "language": "javascript",
+  "kind": "clean",
+  "title": "Add formula escaping and group totals to CSV reporting",
+  "body": "Neutralizes spreadsheet formula prefixes in CSV cells and adds aggregateByGroup for summary exports.",
+  "answer": null,
+  "notes": "The totals object intentionally has no prototype so own group names like '__proto__' and 'constructor' are ordinary keys. Formula-like text gets a visible text prefix before CSV quoting, and typed negative numbers remain numeric. Nonfinite input amounts are skipped."
+}

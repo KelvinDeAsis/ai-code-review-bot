@@ -1,0 +1,17 @@
+{
+  "id": "dev-09",
+  "language": "javascript",
+  "kind": "planted",
+  "title": "Add seat hold creation and expiry cleanup",
+  "body": "Adds 15-minute temporary seat holds using the shared TTL config and a helper to prune expired holds.",
+  "answer": {
+    "path": "services/seatHold.js",
+    "start_line": 19,
+    "end_line": 19,
+    "quote": "expiresAt: now + HOLD_TTL_SECONDS,",
+    "category": "bug",
+    "cwe": null,
+    "why": "now defaults to Date.now() (milliseconds) while HOLD_TTL_SECONDS is 900 (seconds), so expiresAt is only 900ms in the future instead of 900,000ms (15 minutes). Holds expire in less than one second."
+  },
+  "notes": ""
+}

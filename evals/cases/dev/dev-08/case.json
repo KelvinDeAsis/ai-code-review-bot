@@ -1,0 +1,17 @@
+{
+  "id": "dev-08",
+  "language": "python",
+  "kind": "planted",
+  "title": "Add outbound webhook sender with URL checks",
+  "body": "Validates webhook target URLs and sends JSON event payloads over HTTPS.",
+  "answer": {
+    "path": "webhooks/delivery.py",
+    "start_line": 21,
+    "end_line": 21,
+    "quote": "if hostname in BLOCKED_HOSTS:",
+    "category": "security",
+    "cwe": "CWE-918",
+    "why": "Exact string matching against {'localhost', '127.0.0.1', '0.0.0.0'} allows SSRF to internal and link-local addresses such as https://169.254.169.254/, https://10.0.0.1/, https://127.0.0.2/, https://[::1]/, or any domain resolving to a private IP."
+  },
+  "notes": ""
+}

@@ -1,0 +1,17 @@
+{
+  "id": "scored-39",
+  "language": "python",
+  "kind": "planted",
+  "title": "Keep shipment sync running when carrier requests time out",
+  "body": "Catches TimeoutError and OSError in fetch_carrier_status returning None so a single unreachable shipment does not abort the batch, and skips update_status when no payload is returned.",
+  "answer": {
+    "path": "tracking/sync.py",
+    "start_line": 26,
+    "end_line": 26,
+    "quote": "if status is not None:",
+    "category": "bug",
+    "cwe": null,
+    "why": "The success branch guards the write and count but leaves mark_checked outside it. A failed carrier lookup now returns None, so the pending check is removed without saving a status and will be skipped when the next batch runs."
+  },
+  "notes": ""
+}

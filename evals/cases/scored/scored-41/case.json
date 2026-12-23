@@ -1,0 +1,9 @@
+{
+  "id": "scored-41",
+  "language": "python",
+  "kind": "clean",
+  "title": "Use shared half-open overlap check in slot planner",
+  "body": "Extracts windows_overlap for half-open [start, end) intervals and updates filter_available_slots to use it instead of inclusive boundary comparisons.",
+  "answer": null,
+  "notes": "Using strict < instead of <= in windows_overlap looks like a boundary bug where touching intervals might overlap. Because TimeWindow models half-open [start, end) intervals, [10:00, 11:00) and [11:00, 12:00) share no instant and are supposed to be back-to-back bookable slots. Returning list(slots) when blocked is empty avoids exposing the caller's list reference."
+}

@@ -1,0 +1,17 @@
+{
+  "id": "scored-05",
+  "language": "python",
+  "kind": "planted",
+  "title": "Support tenant timezone in daily revenue rollup",
+  "body": "Buckets revenue events by tenant timezone using ZoneInfo and handles naive timestamps as UTC.",
+  "answer": {
+    "path": "reporting/rollup.py",
+    "start_line": 35,
+    "end_line": 35,
+    "quote": "window_end = datetime.combine(end_exclusive, time.min, tzinfo=timezone.utc)",
+    "category": "bug",
+    "cwe": null,
+    "why": "The exclusive end remains midnight UTC while the report is bounded by tenant-local dates. For a tenant at UTC-8, the report drops events at or after 16:00 local time on the inclusive end date."
+  },
+  "notes": ""
+}

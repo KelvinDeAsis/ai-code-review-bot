@@ -1,0 +1,17 @@
+{
+  "id": "scored-19",
+  "language": "python",
+  "kind": "planted",
+  "title": "Add configurable sorting to permission audit log query",
+  "body": "Adds sort options to list_audit_events so admins can reorder audit records from the log view.",
+  "answer": {
+    "path": "permissions/audit.py",
+    "start_line": 48,
+    "end_line": 48,
+    "quote": "f\"ORDER BY {sort_by} {direction}, id DESC LIMIT ? OFFSET ?\"",
+    "category": "security",
+    "cwe": "CWE-89",
+    "why": "sort_by is interpolated directly into ORDER BY without restricting it to known columns. SQLite accepts expressions in that position, so a caller can change the query's ordering logic, including making the order depend on data outside the requested audit rows."
+  },
+  "notes": ""
+}

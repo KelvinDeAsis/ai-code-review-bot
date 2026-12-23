@@ -1,0 +1,17 @@
+{
+  "id": "scored-31",
+  "language": "python",
+  "kind": "planted",
+  "title": "Enforce pallet gross weight limits during transfer planning",
+  "body": "Adds pallet tare weight lookup and updates split_into_pallets to split pallets when either the case count or gross weight limit would be exceeded.",
+  "answer": {
+    "path": "inventory/transfers.py",
+    "start_line": 43,
+    "end_line": 43,
+    "quote": "exceeds_weight = current_weight_grams + line_weight > max_weight_kg",
+    "category": "bug",
+    "cwe": null,
+    "why": "The accumulated gross weight is measured in grams, but the limit is in kilograms. With the default 1,000 kg limit and 22,000 g tare, every individually valid transfer line starts a separate pallet even when several lines would fit together."
+  },
+  "notes": ""
+}

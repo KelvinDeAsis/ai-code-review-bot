@@ -1,0 +1,17 @@
+{
+  "id": "scored-28",
+  "language": "python",
+  "kind": "planted",
+  "title": "Allow HTTP webhook targets and reject embedded credentials",
+  "body": "Lets staging opt into HTTP callbacks, rejects embedded URL credentials, and adds validation for bulk registration.",
+  "answer": {
+    "path": "webhooks/validator.py",
+    "start_line": 29,
+    "end_line": 29,
+    "quote": "return host in BLOCKED_HOSTS",
+    "category": "security",
+    "cwe": "CWE-918",
+    "why": "Literal IP addresses no longer have to be globally routable. Syntactically valid private, link-local, or loopback addresses outside the exact blocklist can pass validation, allowing delivery to internal services."
+  },
+  "notes": ""
+}

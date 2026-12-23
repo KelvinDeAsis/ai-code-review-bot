@@ -1,0 +1,17 @@
+{
+  "id": "dev-06",
+  "language": "typescript",
+  "kind": "planted",
+  "title": "Add TTL price cache for catalog quotes",
+  "body": "Introduces an in-memory TTL cache for SKU prices and applies optional promo percentages in getQuotedPrice.",
+  "answer": {
+    "path": "api/catalog.ts",
+    "start_line": 41,
+    "end_line": 41,
+    "quote": "entry.amountCents = Math.round(entry.amountCents * (1 - promoPercent / 100));",
+    "category": "bug",
+    "cwe": null,
+    "why": "PriceCache.get returns the stored object reference without cloning. Mutating entry.amountCents in place overwrites the cached base price for that SKU, so subsequent requests with promoPercent=0 receive the discounted price and repeated promo requests compound the discount."
+  },
+  "notes": ""
+}

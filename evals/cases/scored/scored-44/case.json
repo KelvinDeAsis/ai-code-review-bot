@@ -1,0 +1,17 @@
+{
+  "id": "scored-44",
+  "language": "javascript",
+  "kind": "planted",
+  "title": "Validate profile display name and save locale preferences on update",
+  "body": "Rejects blank display names and allows a profile update to save a complete preferences payload with a supported locale. Updates that include preferences run in a store transaction.",
+  "answer": {
+    "path": "profiles/service.js",
+    "start_line": 25,
+    "end_line": 25,
+    "quote": "savePreferences(store, userId, patch.preferences);",
+    "category": "bug",
+    "cwe": null,
+    "why": "The call discards savePreferences's promise. The transaction can read and return the old preferences while the asynchronous write is still pending, and a rejected save does not propagate to the transaction to trigger rollback."
+  },
+  "notes": ""
+}

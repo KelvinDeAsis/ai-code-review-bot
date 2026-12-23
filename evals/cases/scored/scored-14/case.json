@@ -1,0 +1,17 @@
+{
+  "id": "scored-14",
+  "language": "typescript",
+  "kind": "planted",
+  "title": "Add retention summary helper and extract cutoff calculation",
+  "body": "Adds summarizeExpired to report keys and total reclaimable bytes, sharing computeCutoffEpoch with selectExpiredFiles.",
+  "answer": {
+    "path": "storage/retention.ts",
+    "start_line": 27,
+    "end_line": 27,
+    "quote": "return entries.filter((entry) => entry.lastModifiedMs < cutoff);",
+    "category": "bug",
+    "cwe": null,
+    "why": "The filter compares file timestamps in milliseconds with a cutoff in seconds. Ordinary modern files that are older than the configured retention period therefore remain in storage and are omitted from the reclamation summary."
+  },
+  "notes": ""
+}

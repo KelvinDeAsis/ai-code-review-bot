@@ -1,0 +1,9 @@
+{
+  "id": "scored-11",
+  "language": "python",
+  "kind": "clean",
+  "title": "Support null filters and literal prefix matching in search",
+  "body": "Allows filtering fields explicitly by None (IS NULL) and adds an optional escaped prefix match on ticket titles.",
+  "answer": null,
+  "notes": "The field is interpolated only after a strict allowlist check. LIKE wildcards from the supplied prefix are escaped inside the bound parameter, preserving spaces and leaving only the final wildcard active."
+}

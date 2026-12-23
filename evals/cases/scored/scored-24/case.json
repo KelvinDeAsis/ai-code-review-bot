@@ -1,0 +1,17 @@
+{
+  "id": "scored-24",
+  "language": "python",
+  "kind": "planted",
+  "title": "Resume webhook dispatch from persisted cursor",
+  "body": "Loads the saved cursor before dispatching pending webhook batches and persists progress at the end of the run.",
+  "answer": {
+    "path": "webhooks/cursor.py",
+    "start_line": 23,
+    "end_line": 23,
+    "quote": "return self.last_seen_id",
+    "category": "bug",
+    "cwe": null,
+    "why": "dispatcher.py calls cursor.mark_seen(event['id']) before send_batch(batch) runs. When send_batch raises RuntimeError on a batch (e.g. ids 101-150), the loop breaks and save_cursor persists checkpoint_id(), which returns last_seen_id (150) instead of last_delivered_id (100), permanently skipping the failed batch."
+  },
+  "notes": ""
+}

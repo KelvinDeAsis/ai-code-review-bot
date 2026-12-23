@@ -1,0 +1,17 @@
+{
+  "id": "scored-25",
+  "language": "typescript",
+  "kind": "planted",
+  "title": "Add role assignment checks and member revocation",
+  "body": "Shares role checks between membership operations and adds revokeMember for removing users from shared folders.",
+  "answer": {
+    "path": "permissions/service.ts",
+    "start_line": 44,
+    "end_line": 44,
+    "quote": "if (!hasRoleAtLeast(actor, \"admin\")) {",
+    "category": "security",
+    "cwe": "CWE-285",
+    "why": "The revocation gate checks the actor's rank but never verifies that the actor's organization owns the folder. An administrator can revoke members whose roles they outrank or match in a different organization."
+  },
+  "notes": ""
+}

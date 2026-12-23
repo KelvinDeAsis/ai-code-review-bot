@@ -1,0 +1,17 @@
+{
+  "id": "dev-03",
+  "language": "python",
+  "kind": "planted",
+  "title": "Add export file download helper",
+  "body": "Adds resolve_export_path and read_export_bytes so users can download generated CSV and JSON exports.",
+  "answer": {
+    "path": "exports/downloads.py",
+    "start_line": 20,
+    "end_line": 20,
+    "quote": "cleaned = filename.replace(\"../\", \"\").replace(\"..\\\\\", \"\")",
+    "category": "security",
+    "cwe": "CWE-22",
+    "why": "Single-pass string stripping of '../' can be bypassed with input like '....//secrets.json', which reduces to '../secrets.json' and reads files outside base_dir because the resolved path is never checked with is_relative_to."
+  },
+  "notes": ""
+}

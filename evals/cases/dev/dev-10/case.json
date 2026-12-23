@@ -1,0 +1,17 @@
+{
+  "id": "dev-10",
+  "language": "python",
+  "kind": "planted",
+  "title": "Sync invoice statuses from payment gateway",
+  "body": "Adds sync_invoice_status to pull payment status from the gateway and persist validated statuses to the store.",
+  "answer": {
+    "path": "billing/sync.py",
+    "start_line": 33,
+    "end_line": 33,
+    "quote": "return \"paid\"",
+    "category": "bug",
+    "cwe": null,
+    "why": "When fetch_payment_status raises TimeoutError or ConnectionError, the exception is swallowed and the function returns 'paid' without updating the store, causing callers to treat unpaid or failed invoices as paid during gateway outages."
+  },
+  "notes": ""
+}

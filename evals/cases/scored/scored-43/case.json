@@ -1,0 +1,17 @@
+{
+  "id": "scored-43",
+  "language": "typescript",
+  "kind": "planted",
+  "title": "Render optional note text inside metric tooltips",
+  "body": "Adds an optional note field to MetricTooltip and renders it in a paragraph element inside renderMetricTooltip when present.",
+  "answer": {
+    "path": "analytics/tooltip.ts",
+    "start_line": 19,
+    "end_line": 19,
+    "quote": "const noteHtml = metric.note ? `<p class=\"tooltip-note\">${metric.note}</p>` : \"\";",
+    "category": "security",
+    "cwe": "CWE-79",
+    "why": "The optional note is interpolated as HTML while the other fields are escaped. If a caller renders the result as HTML with user-controlled note text, that text can introduce active markup in the dashboard."
+  },
+  "notes": ""
+}

@@ -1,0 +1,17 @@
+{
+  "id": "scored-03",
+  "language": "python",
+  "kind": "planted",
+  "title": "Support trial expiration in renewal batch job",
+  "body": "Extends renewal eligibility to trial subscriptions so trials either convert to active or pause when they cannot renew.",
+  "answer": {
+    "path": "subscriptions/rules.py",
+    "start_line": 24,
+    "end_line": 24,
+    "quote": "return sub.cancel_at_period_end and not sub.has_payment_method",
+    "category": "bug",
+    "cwe": null,
+    "why": "A due trial should pause if it is scheduled to cancel or has no payment method. Requiring both conditions means trials that meet only one condition reach the charge call and are marked active if the charge succeeds."
+  },
+  "notes": ""
+}

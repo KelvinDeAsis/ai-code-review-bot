@@ -1,0 +1,17 @@
+{
+  "id": "scored-30",
+  "language": "python",
+  "kind": "planted",
+  "title": "Resolve quiet hours in each user's local timezone",
+  "body": "Stores a timezone on each quiet-hours preference so notification dispatch can use the recipient's local time.",
+  "answer": {
+    "path": "messaging/quiet_hours.py",
+    "start_line": 30,
+    "end_line": 30,
+    "quote": "return window.start_hour <= hour < window.end_hour",
+    "category": "bug",
+    "cwe": null,
+    "why": "Removing the wrap-around branch breaks overnight quiet hours where start_hour > end_hour (e.g. 22 to 7). At hour=23 or hour=2, '22 <= hour < 7' evaluates to False, so notifications are sent during overnight quiet hours."
+  },
+  "notes": ""
+}

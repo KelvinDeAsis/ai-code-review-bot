@@ -1,0 +1,9 @@
+{
+  "id": "scored-27",
+  "language": "typescript",
+  "kind": "clean",
+  "title": "Add maintainer role and per-role permission overrides",
+  "body": "Adds the maintainer permission bitmask, introduces buildOverrideMap for custom role flags, and updates evaluateRoles to combine base role masks with optional overrides.",
+  "answer": null,
+  "notes": "Several patterns look suspicious at first glance: (1) `(mask & required) === required` uses bitwise AND, which is the right check when all required bits must be present (unlike truthy `mask & required` which would wrongly match partial bits). (2) `Object.create(null)` combined with `role in overrideMap` looks risky without hasOwnProperty, but null-prototype objects have no inherited keys such as `constructor` or `__proto__`. (3) `roles.slice().reverse()` clones the array before reversing, so it does not mutate the caller's input, and bitwise OR is commutative so the combined mask is exact."
+}

@@ -1,0 +1,9 @@
+{
+  "id": "dev-02",
+  "language": "typescript",
+  "kind": "clean",
+  "title": "Add month day helpers and slot overlap check",
+  "body": "Adds calendar month length helpers, stable slot sorting, and overlap detection for booking schedules.",
+  "answer": null,
+  "notes": "new Date(year, month, 0).getDate() looks like a 0-day bug or off-by-one month error, because JS Date months are 0-indexed. Because `month` is explicitly 1-based (1-12) and day 0 resolves to the last day of the preceding 0-based month, it returns the exact number of days in the requested month including leap years (e.g., month=2, year=2024 gives 29). sortSlotsByStart copies via spread before sorting, so it does not mutate the caller's array."
+}

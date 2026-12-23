@@ -1,0 +1,17 @@
+{
+  "id": "dev-15",
+  "language": "javascript",
+  "kind": "planted",
+  "title": "Add deep-merge for user preferences updates",
+  "body": "Recursively merges JSON preference patches into the user preferences object in place so clients can update nested notification settings without resending the full object.",
+  "answer": {
+    "path": "api/preferences.js",
+    "start_line": 21,
+    "end_line": 21,
+    "quote": "mergePreferences(target[key], incoming);",
+    "category": "security",
+    "cwe": "CWE-1321",
+    "why": "mergePreferences does not filter '__proto__', 'constructor', or 'prototype' keys from parsed JSON. A payload like '{\"__proto__\":{\"isAdmin\":true}}' traverses target['__proto__'] (Object.prototype, which passes isPlainObject) and sets isAdmin=true on Object.prototype for the entire process."
+  },
+  "notes": ""
+}

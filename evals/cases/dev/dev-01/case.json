@@ -1,0 +1,17 @@
+{
+  "id": "dev-01",
+  "language": "python",
+  "kind": "planted",
+  "title": "Add volume discount tiers to billing",
+  "body": "Adds volume-based percentage discount tiers and combines them with existing fixed coupons.",
+  "answer": {
+    "path": "billing/discounts.py",
+    "start_line": 36,
+    "end_line": 36,
+    "quote": "if subtotal_cents > tier.min_subtotal_cents:",
+    "category": "bug",
+    "cwe": null,
+    "why": "Uses strict > instead of >=, so an order at the exact tier minimum (e.g. subtotal_cents=10000) receives no discount, and subtotal_cents=50000 receives 5% instead of 10%."
+  },
+  "notes": ""
+}

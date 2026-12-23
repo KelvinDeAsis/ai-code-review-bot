@@ -1,0 +1,9 @@
+{
+  "id": "scored-07",
+  "language": "python",
+  "kind": "clean",
+  "title": "Remove empty staging directories after chunk cleanup",
+  "body": "Validates chunk names and removes a staging directory once all chunks have been deleted.",
+  "answer": null,
+  "notes": "The directory is removed only after all file removals succeed or the files are already gone. Ignoring FileNotFoundError accommodates concurrent cleanup workers. Chunk removal operates on the named entry, so removing a symbolic link does not remove its target."
+}

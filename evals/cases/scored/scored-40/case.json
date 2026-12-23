@@ -1,0 +1,17 @@
+{
+  "id": "scored-40",
+  "language": "javascript",
+  "kind": "planted",
+  "title": "Support nested SKU attribute patches without mutating input",
+  "body": "Merges nested groups in SKU attribute patches so edits to one field preserve its siblings. The audit event continues to record the paths written by the update.",
+  "answer": {
+    "path": "inventory/attributes.js",
+    "start_line": 16,
+    "end_line": 16,
+    "quote": "mergePatch(existing, value, path);",
+    "category": "security",
+    "cwe": "CWE-778",
+    "why": "When a patch edits a field in an existing attribute group, the recursive call writes the new value but defaults to a fresh changedPaths array whose return value is discarded. A nested-only update therefore yields an audit event with no changed paths, so inventory history omits which fields were edited. The shallow implementation recorded every written top-level path."
+  },
+  "notes": ""
+}

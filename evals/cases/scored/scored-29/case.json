@@ -1,0 +1,9 @@
+{
+  "id": "scored-29",
+  "language": "javascript",
+  "kind": "clean",
+  "title": "Order dequeued jobs by priority and enqueue time",
+  "body": "Adds priority-then-FIFO ordering to JobPriorityQueue, enforces a configurable maxSize limit, and adds a non-mutating snapshot helper.",
+  "answer": null,
+  "notes": "`a.priority - b.priority || a.enqueuedAt - b.enqueuedAt` can look like a falsy-zero bug, but zero is the difference between equal priorities, so falling through to the timestamp comparison is correct. The snapshot sorts a copy of the array and returns copies of the job records."
+}

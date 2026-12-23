@@ -1,0 +1,17 @@
+{
+  "id": "scored-16",
+  "language": "python",
+  "kind": "planted",
+  "title": "Preserve nested folders when extracting import archives",
+  "body": "Preserves ZIP member subdirectories during import, skips symbolic links, and limits the total size of an import batch.",
+  "answer": {
+    "path": "imports/paths.py",
+    "start_line": 24,
+    "end_line": 24,
+    "quote": "if candidate == root or not candidate.startswith(root):",
+    "category": "security",
+    "cwe": "CWE-22",
+    "why": "The new nested-path check compares a string prefix rather than path components. A file under a sibling directory whose name begins with the staging directory's name passes the check, so extraction can create a file outside staging."
+  },
+  "notes": ""
+}

@@ -1,0 +1,9 @@
+{
+  "id": "scored-02",
+  "language": "typescript",
+  "kind": "clean",
+  "title": "Include prorated plan change lines in invoice summaries",
+  "body": "Adds a proration breakdown helper and optionally appends downgrade credit or upgrade charge lines when summarizing an invoice.",
+  "answer": null,
+  "notes": "The signed downgrade credit is intentionally negative so it reduces the subtotal. Truncation rounds toward zero for both charges and credits. A net credit does not incur tax, and copying the readonly input lets the summary append lines without mutating the caller's array."
+}

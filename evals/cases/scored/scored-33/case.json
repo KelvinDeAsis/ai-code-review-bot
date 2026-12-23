@@ -1,0 +1,17 @@
+{
+  "id": "scored-33",
+  "language": "python",
+  "kind": "planted",
+  "title": "Support custom sort column and direction in daily metrics report",
+  "body": "Parses sort_by and sort_dir parameters in ReportFilter, validates sort_dir against asc/desc, and updates fetch_daily_metrics to order results dynamically.",
+  "answer": {
+    "path": "analytics/reports.py",
+    "start_line": 22,
+    "end_line": 22,
+    "quote": "f\"ORDER BY {filt.sort_by} {direction}\"",
+    "category": "security",
+    "cwe": "CWE-89",
+    "why": "The filter parser accepts a caller-supplied sort_by with only whitespace normalization. Interpolating it into ORDER BY allows the caller to change the SQL expression. The parameter binding for the date and region values does not protect the sort clause."
+  },
+  "notes": ""
+}

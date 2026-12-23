@@ -1,0 +1,30 @@
+import { verifyWebhookSignature } from "./signature";
+
+export interface WebhookRequest {
+  rawBody: string;
+  headers: Record<string, string | undefined>;
+}
+
+export interface WebhookResponse {
+  status: number;
+  body: string;
+}
+
+export async function handleWebhook(
+  req: WebhookRequest,
+  secret: string,
+  processEvent: (payload: unknown) => Promise<void>
+): Promise<WebhookResponse> {
+  const signature = req.headers["x-webhook-signature"];
+  if (!verifyWebhookSignature(req.rawBody, secret, signature)) {
+    return { status: 401, body: "invalid signature" };
+  }
+  let payload: unknown;
+  try {
+    payload = JSON.parse(req.rawBody);
+  } catch {
+    return { status: 400, body: "invalid json" };
+  }
+  await processEvent(payload);
+  return { status: 200, body: "ok" };
+}

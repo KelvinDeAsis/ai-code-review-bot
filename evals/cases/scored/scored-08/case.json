@@ -1,0 +1,17 @@
+{
+  "id": "scored-08",
+  "language": "javascript",
+  "kind": "planted",
+  "title": "Return existing charge id for duplicate invoice attempts",
+  "body": "Returns the recorded charge ID when an invoice charge is skipped as a duplicate and adds a receipt formatter.",
+  "answer": {
+    "path": "billing/charges.js",
+    "start_line": 10,
+    "end_line": 10,
+    "quote": "if (idempotency.hasProcessed(key)) {",
+    "category": "bug",
+    "cwe": null,
+    "why": "IdempotencyStore.hasProcessed returns a Promise, which is truthy even when it will resolve to false. A new invoice is reported as already charged with no recorded charge ID, and the gateway is never called."
+  },
+  "notes": ""
+}

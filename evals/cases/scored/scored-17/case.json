@@ -1,0 +1,9 @@
+{
+  "id": "scored-17",
+  "language": "javascript",
+  "kind": "clean",
+  "title": "Switch message retries to capped exponential backoff",
+  "body": "Replaces linear retry delay with capped exponential backoff plus optional bounded jitter. Scheduling a new retry at capacity raises an error.",
+  "answer": null,
+  "notes": "The bitwise shift `1 << Math.min(safeAttempt, MAX_SHIFT)` looks like a 32-bit shift overflow risk, but the shift operand is clamped between 0 and 6, so it always produces a positive power of two between 1 and 64."
+}

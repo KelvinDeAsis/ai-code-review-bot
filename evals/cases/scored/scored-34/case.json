@@ -1,0 +1,17 @@
+{
+  "id": "scored-34",
+  "language": "typescript",
+  "kind": "planted",
+  "title": "Expand recurring appointments to local time zones",
+  "body": "Supports daily and weekly series in the requested IANA time zone and formats midnight consistently.",
+  "answer": {
+    "path": "scheduling/recurrence.ts",
+    "start_line": 27,
+    "end_line": 27,
+    "quote": "const next = new Date(startMs + i * stepMs);",
+    "category": "bug",
+    "cwe": null,
+    "why": "The PR adds support for local time zones, but fixed UTC-duration steps no longer preserve the local start time across an offset change. For example, a 09:00 appointment in New York shifts to 10:00 after spring-forward."
+  },
+  "notes": ""
+}

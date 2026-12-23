@@ -1,0 +1,9 @@
+{
+  "id": "scored-38",
+  "language": "typescript",
+  "kind": "clean",
+  "title": "Include raw per-stage event counts in funnel report",
+  "body": "Adds computeFunnelReport for clients that need stage summaries and raw event counts. Step conversion now measures how many sessions from the previous stage also reached the current stage.",
+  "answer": null,
+  "notes": "Object.create(null) looks unusual in TypeScript because the result has no inherited Object.prototype methods. Event counts are a dictionary keyed by stage names from event data, so inherited names such as 'constructor' should behave like ordinary stage names."
+}

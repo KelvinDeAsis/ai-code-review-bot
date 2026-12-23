@@ -1,0 +1,9 @@
+{
+  "id": "scored-22",
+  "language": "python",
+  "kind": "clean",
+  "title": "Enforce timezone-aware dates and support refund deductions",
+  "body": "Requires timezone-aware datetimes for cancellation refund calculations, adds optional fixed deductions, and adds summarize_refund for API responses.",
+  "answer": null,
+  "notes": "Subtracting two local datetimes can give a wall-clock difference across DST even when both are aware. The function checks awareness and converts both to UTC before subtracting. The optional deductions list defaults to None and is never mutated. Sorting tiers in descending order makes the highest qualifying threshold match first."
+}
