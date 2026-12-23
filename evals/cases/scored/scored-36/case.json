@@ -8,7 +8,7 @@
     "path": "cache/store.js",
     "start_line": 31,
     "end_line": 31,
-    "quote": "const fullKey = joinCacheKey(String(namespace ?? \"\").trim(), String(key ?? \"\").trim());",
+    "quote": "const fullKey = joinCacheKey(String(namespace).trim(), String(key).trim());",
     "category": "bug",
     "cwe": null,
     "why": "get() and set() delegate to buildCacheKey(), which trims and lowercases both namespace and key. invalidate() only trims without lowercasing, so calling set('Users', 'Alice', v) followed by invalidate('Users', 'Alice') fails to delete 'users:alice' and leaves stale data in cache."

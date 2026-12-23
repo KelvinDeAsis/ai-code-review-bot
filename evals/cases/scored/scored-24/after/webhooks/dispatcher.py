@@ -29,20 +29,18 @@ def dispatch_pending_events(
         last_seen_id=initial_id,
     )
     delivered_count = 0
-    try:
-        for _ in range(max_batches):
-            batch = store.fetch_after(subscription_id, cursor.last_delivered_id, batch_size)
-            if not batch:
-                break
-            for event in batch:
-                cursor.mark_seen(event["id"])
-            try:
-                send_batch(batch)
-            except RuntimeError:
-                break
-            for event in batch:
-                cursor.mark_delivered(event["id"])
-            delivered_count += len(batch)
-    finally:
-        store.save_cursor(subscription_id, cursor.checkpoint_id())
+    for _ in range(max_batches):
+        batch = store.fetch_after(subscription_id, cursor.last_delivered_id, batch_size)
+        if not batch:
+            break
+        for event in batch:
+            cursor.mark_seen(event["id"])
+        try:
+            send_batch(batch)
+        except RuntimeError:
+            break
+        for event in batch:
+            cursor.mark_delivered(event["id"])
+        delivered_count += len(batch)
+    store.save_cursor(subscription_id, cursor.checkpoint_id())
     return delivered_count

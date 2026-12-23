@@ -21,10 +21,9 @@ function normalizePreferences(prefs) {
   return { emailDigest, locale };
 }
 
-async function savePreferences(store, userId, prefs) {
+function savePreferences(store, userId, prefs) {
   const normalized = normalizePreferences(prefs);
-  await store.putPreferences(userId, normalized);
-  return normalized;
+  return store.putPreferences(userId, normalized);
 }
 
 module.exports = { normalizePreferences, savePreferences };

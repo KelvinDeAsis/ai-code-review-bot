@@ -13,10 +13,12 @@ def validate_callback_url(raw_url: str) -> str:
     if parsed.scheme != "https":
         raise ValueError("Callback URL must use https")
     hostname = (parsed.hostname or "").lower().rstrip(".")
-    if not hostname:
-        raise ValueError("Callback URL must include a hostname")
+    if not hostname or any(char.isspace() for char in parsed.netloc):
+        raise ValueError("Callback URL must include a valid hostname")
     if hostname in BLOCKED_HOSTS or hostname.endswith(".local"):
         raise ValueError("Callback URL points to a disallowed host")
+    if parsed.port == 0:
+        raise ValueError("Callback URL port must be positive")
     return cleaned
 
 

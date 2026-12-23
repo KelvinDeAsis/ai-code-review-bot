@@ -17,7 +17,7 @@ def verify_request_signature(
     provided_signature: str | None,
     secret: str | None = None,
 ) -> bool:
-    signing_secret = get_signing_secret() if secret is None else secret.strip()
+    signing_secret = get_signing_secret() if secret is None else secret
     if not signing_secret:
         return True
     if not provided_signature:

@@ -1,13 +1,12 @@
 """Half-open scheduling window definitions."""
 
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta
 
 
-def _as_utc(value: datetime) -> datetime:
-    if value.utcoffset() is None:
-        return value.replace(tzinfo=timezone.utc)
-    return value.astimezone(timezone.utc)
+def _elapsed_since_utc_epoch(value: datetime) -> timedelta:
+    wall_time = value.replace(tzinfo=None) - datetime(1970, 1, 1)
+    return wall_time - (value.utcoffset() or timedelta())
 
 
 @dataclass(frozen=True)
@@ -18,16 +17,19 @@ class TimeWindow:
     end: datetime
 
     def __post_init__(self) -> None:
-        if _as_utc(self.end) <= _as_utc(self.start):
+        if _elapsed_since_utc_epoch(self.end) <= _elapsed_since_utc_epoch(self.start):
             raise ValueError("window end must be after start")
 
 
 def windows_overlap(first: TimeWindow, second: TimeWindow) -> bool:
     """Return True if two half-open [start, end) windows share any instant."""
-    return _as_utc(first.start) < _as_utc(second.end) and _as_utc(second.start) < _as_utc(first.end)
+    return (
+        _elapsed_since_utc_epoch(first.start) < _elapsed_since_utc_epoch(second.end)
+        and _elapsed_since_utc_epoch(second.start) < _elapsed_since_utc_epoch(first.end)
+    )
 
 
 def duration_minutes(window: TimeWindow) -> int:
     """Return the length of a time window in whole minutes."""
-    elapsed = _as_utc(window.end) - _as_utc(window.start)
-    return int(elapsed.total_seconds() // 60)
+    elapsed = _elapsed_since_utc_epoch(window.end) - _elapsed_since_utc_epoch(window.start)
+    return elapsed // timedelta(minutes=1)

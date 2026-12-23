@@ -28,7 +28,7 @@ class CacheStore {
   }
 
   invalidate(namespace, key) {
-    const fullKey = joinCacheKey(String(namespace ?? "").trim(), String(key ?? "").trim());
+    const fullKey = joinCacheKey(String(namespace).trim(), String(key).trim());
     return this.entries.delete(fullKey);
   }
 

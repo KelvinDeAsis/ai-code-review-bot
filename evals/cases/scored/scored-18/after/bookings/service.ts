@@ -9,7 +9,7 @@ export class BookingHoldService {
     return hold;
   }
 
-  extendHold(id: string, extraSeconds: number): RoomHold {
+  extendHold(id: string, extraMinutes: number): RoomHold {
     const hold = this.holds.get(id);
     if (!hold) {
       throw new Error(`Hold not found: ${id}`);
@@ -19,12 +19,12 @@ export class BookingHoldService {
       this.holds.delete(id);
       throw new Error(`Hold expired: ${id}`);
     }
-    if (!Number.isFinite(extraSeconds) || extraSeconds <= 0) {
-      throw new Error("extraSeconds must be finite and positive");
+    if (!Number.isFinite(extraMinutes * 60) || extraMinutes <= 0) {
+      throw new Error("extraMinutes must be finite and positive");
     }
     const updated: RoomHold = {
       ...hold,
-      expiresAt: hold.expiresAt + extraSeconds,
+      expiresAt: hold.expiresAt + extraMinutes,
     };
     this.holds.set(id, updated);
     return updated;

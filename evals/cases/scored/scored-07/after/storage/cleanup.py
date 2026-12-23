@@ -33,8 +33,8 @@ def cleanup_upload_dir(root_dir: str, upload_id: str) -> CleanupReport:
             continue
         except (OSError, ValueError) as exc:
             report.errors.append(f"{name}: {exc}")
-            break
-    else:
+
+    if not report.errors:
         try:
             os.rmdir(staging_dir)
             report.removed_dirs += 1

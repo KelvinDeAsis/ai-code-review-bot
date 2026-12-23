@@ -14,7 +14,7 @@ export function isSafeInternalPath(path: string): boolean {
   if (!path || hasControlChars(path)) {
     return false;
   }
-  if (!path.startsWith("/") || path.includes("://")) {
+  if (!path.startsWith("/") || (path.includes("://") && !/^\/[^/\\]/.test(path))) {
     return false;
   }
   return true;
@@ -32,4 +32,12 @@ export function resolvePostLoginRedirect(
     return fallback;
   }
   return trimmed;
+}
+
+const ALLOWED_PREFIXES = ["/dashboard", "/settings", "/billing", "/reports"];
+
+export function isAllowedRoute(path: string): boolean {
+  return ALLOWED_PREFIXES.some(
+    (prefix) => path === prefix || path.startsWith(`${prefix}/`),
+  );
 }

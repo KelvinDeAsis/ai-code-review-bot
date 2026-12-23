@@ -8,10 +8,10 @@
     "path": "bookings/service.ts",
     "start_line": 27,
     "end_line": 27,
-    "quote": "expiresAt: hold.expiresAt + extraSeconds,",
+    "quote": "expiresAt: hold.expiresAt + extraMinutes,",
     "category": "bug",
     "cwe": null,
-    "why": "After migrating holds.ts to millisecond timestamps, extendHold adds extraSeconds directly to hold.expiresAt without multiplying by 1000. Calling extendHold(id, 300) extends the hold by 300 milliseconds instead of 5 minutes."
+    "why": "After migrating holds.ts to millisecond timestamps, extendHold adds extraMinutes directly to hold.expiresAt without converting minutes to milliseconds. Calling extendHold(id, 5) extends the hold by 5 milliseconds instead of 5 minutes."
   },
   "notes": ""
 }

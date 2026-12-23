@@ -27,6 +27,9 @@ export function calculateProrationCents(change: PlanChange): number {
 
 export function buildProrationBreakdown(change: PlanChange): ProrationBreakdown {
   const netCents = calculateProrationCents(change);
+  if (!Number.isFinite(netCents)) {
+    throw new Error("Proration amount must be finite");
+  }
   if (netCents < 0) {
     return { creditCents: netCents, chargeCents: 0, netCents };
   }
