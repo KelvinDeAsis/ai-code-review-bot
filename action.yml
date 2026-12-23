@@ -1,0 +1,41 @@
+name: AI code review
+description: Comments on likely bugs and security problems in a pull request. It never runs the PR's code.
+
+inputs:
+  anthropic-api-key:
+    description: Anthropic API key, from a repository secret.
+    required: true
+  github-token:
+    description: Token used to read the pull request and post the review.
+    default: ${{ github.token }}
+  model:
+    description: Claude model ID.
+    default: claude-sonnet-5-6
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      id: python
+      with:
+        python-version: "3.13"
+
+    # Both steps run from the action's own folder, so nothing in the caller's workspace
+    # can be imported.
+    - name: Install dependencies
+      shell: bash
+      working-directory: ${{ github.action_path }}
+      env:
+        PYTHON: ${{ steps.python.outputs.python-path }}
+      run: '"$PYTHON" -I -m pip install --disable-pip-version-check --require-hashes -r requirements.txt'
+
+    - name: Review the pull request
+      shell: bash
+      working-directory: ${{ github.action_path }}
+      env:
+        PYTHON: ${{ steps.python.outputs.python-path }}
+        PYTHONPATH: ${{ github.action_path }}/src
+        REVIEWBOT_API_KEY: ${{ inputs.anthropic-api-key }}
+        REVIEWBOT_GITHUB_TOKEN: ${{ inputs.github-token }}
+        REVIEWBOT_MODEL: ${{ inputs.model }}
+      run: '"$PYTHON" -P -m reviewbot'
