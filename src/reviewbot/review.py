@@ -3,11 +3,12 @@
 from dataclasses import dataclass, field, replace
 from typing import Protocol
 
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 from reviewbot import budget, filters
 from reviewbot.diff import right_side_lines
-from reviewbot.model import Finding, Findings, ModelError, ModelReply
+from reviewbot.evidence import haystacks, is_quoted
+from reviewbot.model import Finding, Findings, ModelError, ModelReply, Verdicts
 
 _STATUSES = {
     "incomplete": "the reply was cut off at the output limit",
@@ -44,7 +45,10 @@ class ReviewResult:
     unreviewed: list[tuple[str, str]] = field(default_factory=list)  # (path, reason), missed
     other_files: int = 0  # files of types the bot does not read
     file_limit: bool = False
-    dropped: int = 0  # findings that pointed outside the diff
+    before_check: list[Finding] = field(default_factory=list)  # what the second call was asked
+    rejected: list[tuple[Finding, str]] = field(default_factory=list)  # with the model's reason
+    off_diff: int = 0  # findings that pointed outside the diff
+    no_evidence: int = 0  # findings whose quoted code could not be found
     input_tokens: int = 0
     output_tokens: int = 0
     thinking_tokens: int = 0
@@ -59,6 +63,8 @@ class ModelClient(Protocol):
     def count_tokens(self, text: str) -> int: ...
 
     def find(self, pr: PullRequest) -> ModelReply: ...
+
+    def check(self, pr: PullRequest, findings: list[Finding]) -> ModelReply: ...
 
 
 def _has_nothing_to_review(file: ChangedFile) -> bool:
@@ -107,24 +113,73 @@ def review(pr: PullRequest, model_client: ModelClient) -> ReviewResult:
 
     try:
         reply = model_client.find(replace(pr, files=files))
+        findings = _read(result, reply, Findings).findings
     except ModelError as error:
         return not_finished(str(error))
 
-    result.input_tokens = reply.input_tokens
-    result.output_tokens = reply.output_tokens
-    result.thinking_tokens = reply.thinking_tokens
+    found = _evidence_gate(result, findings, files, candidates)
+    if not found:
+        return result
+    result.before_check = found
+    cited = {f.path for f in found}
+    try:
+        _double_check(
+            result, replace(pr, files=[f for f in files if f.path in cited]), found, model_client
+        )
+    except ModelError as error:
+        count = (
+            "1 possible problem was" if len(found) == 1 else f"{len(found)} possible problems were"
+        )
+        return not_finished(f"{count} found but could not be double-checked: {error}")
+    return result
+
+
+def _read[Reply: BaseModel](result: ReviewResult, reply: ModelReply, shape: type[Reply]) -> Reply:
+    """Count the tokens, then accept the reply only if it is complete and well formed."""
+    result.input_tokens += reply.input_tokens
+    result.output_tokens += reply.output_tokens
+    result.thinking_tokens += reply.thinking_tokens
     if reply.status != "completed":
         fallback = f"the model stopped unexpectedly ({reply.status})"
-        return not_finished(_STATUSES.get(reply.status, fallback))
+        raise ModelError(_STATUSES.get(reply.status, fallback))
     if not reply.text.strip():
-        return not_finished("the model's reply was empty")
+        raise ModelError("the model's reply was empty")
     try:
-        findings = Findings.model_validate_json(reply.text).findings
+        return shape.model_validate_json(reply.text)
     except ValidationError:
-        return not_finished("the model's reply was not valid")
+        raise ModelError("the model's reply was not valid") from None
 
+
+def _evidence_gate(
+    result: ReviewResult,
+    findings: list[Finding],
+    sent: list[ChangedFile],
+    candidates: list[ChangedFile],
+) -> list[Finding]:
+    """Keep findings that point at a diff line and quote code that is really there."""
     # GitHub rejects the whole review if any one comment is outside the diff.
-    lines = {f.path: right_side_lines(f.patch) for f in files}
-    result.findings = [f for f in findings if f.line in lines.get(f.path, {})]
-    result.dropped = len(findings) - len(result.findings)
-    return result
+    lines = {f.path: right_side_lines(f.patch) for f in sent}
+    on_diff = [f for f in findings if f.line in lines.get(f.path, {})]
+    result.off_diff = len(findings) - len(on_diff)
+
+    # The candidates still have the full content of files that were sent as a diff alone.
+    cited = {f.path for f in on_diff}
+    hay = {f.path: haystacks(f.path, f.patch, f.content) for f in candidates if f.path in cited}
+    backed = [f for f in on_diff if f.failure.strip() and is_quoted(f.evidence, hay[f.path])]
+    result.no_evidence = len(on_diff) - len(backed)
+    return backed
+
+
+def _double_check(
+    result: ReviewResult, pr: PullRequest, found: list[Finding], model_client: ModelClient
+) -> None:
+    """A second call tries to disprove the findings; only those it keeps are posted."""
+    verdicts = _read(result, model_client.check(pr, found), Verdicts).verdicts
+    if sorted(v.id for v in verdicts) != list(range(1, len(found) + 1)):
+        raise ModelError("the model's reply was not valid")
+    by_id = {v.id: v for v in verdicts}
+    for number, finding in enumerate(found, start=1):
+        if by_id[number].verdict == "keep":
+            result.findings.append(finding)
+        else:
+            result.rejected.append((finding, by_id[number].reason))

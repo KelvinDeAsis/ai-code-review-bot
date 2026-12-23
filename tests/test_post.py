@@ -77,7 +77,9 @@ def test_long_evidence_is_capped():
     [
         (result(), "No problems found"),
         (ReviewResult(), "No supported files"),
-        (result(dropped=2), "2 findings dropped"),
+        (result(off_diff=2), "Dropped: 2 not on a changed line."),
+        (result(off_diff=2), "No findings could be posted."),
+        (result(no_evidence=1), "No findings could be posted."),
         (result(unreviewed=[("big.py", "no diff")]), "Partly reviewed"),
         (ReviewResult(completed=False, reason="it timed out"), "did not finish"),
     ],
@@ -94,7 +96,8 @@ def test_summary_outcomes(review_result, expected):
         result(unreviewed=[("big.py", "no diff")]),
         result(file_limit=True),
         ReviewResult(unreviewed=[("big.py", "no diff")]),
-        result(dropped=1),
+        result(off_diff=1),
+        result(no_evidence=1),
     ],
 )
 def test_summary_never_calls_an_incomplete_review_clean(review_result):
@@ -158,3 +161,104 @@ def test_listed_findings_stay_below_the_comment_limit():
     assert len(text) < 65_536
     assert "more findings not shown" in text
     assert text.count("```") % 2 == 0
+
+
+def rejected(*reasons):
+    return [(Finding(**finding(title="gone")), reason) for reason in reasons]
+
+
+def test_the_dropped_line_lists_only_non_zero_parts():
+    text = render_summary(result(off_diff=1, no_evidence=2, rejected=rejected("r")))
+    assert (
+        "Dropped: 1 not on a changed line, 2 without matching code, 1 by the second check." in text
+    )
+    assert "Dropped: 2 without matching code." in render_summary(result(no_evidence=2))
+    assert "Dropped" not in render_summary(result(finding()))
+
+
+def test_findings_rejected_by_the_check_leave_a_clean_result():
+    text = render_summary(result(rejected=rejected("SECRET", "SECRET")))
+    assert "No problems found." in text and "Dropped: 2 by the second check." in text
+    assert "SECRET" not in text and "gone" not in text
+    mixed = render_summary(result(no_evidence=1, rejected=rejected("r")))
+    assert "No findings could be posted." in mixed
+
+
+HOSTILE = [
+    "@octocat @org/team",
+    "fixes #12, owner/repo#3 and GH-4",
+    "<img src=x> <script>",
+    "[go](https://evil.example) ![i](http://evil.example/i.png) www.evil.example",
+    "<!-- ai-code-review-bot --> <!--",
+    "```\n@octocat\n```\n<img>",
+    "````\n~~~\n[x]: https://evil.example",
+]
+
+
+@pytest.mark.parametrize(
+    ("text", "live"),
+    [
+        ("_www.evil.example", "www."),
+        ("_GH-4", "GH-4"),
+        ("octocatgh-4", "gh-4"),
+        ("github.com/octocat/Hello-World/issues/1", "issues/1"),
+        ("octocat/Hello-World/pull/1", "pull/1"),
+        ("/discussions/1", "discussions/1"),
+        ("CVE-2021-44228", "CVE-2"),
+        ("GHSA-jfh8-c2jp-5v3q", "GHSA-j"),
+        ("xCVE-2021-44228", "CVE-2"),
+        ("see 7fd1a60b01f91b314f59955a4e4d4e80d8edf11d", "7fd1a60"),
+        ("_7fd1a60_", "7fd1a60"),
+    ],
+)
+def test_text_github_would_link_or_render_is_broken_up(text, live):
+    # Each of these was live in GitHub's own Markdown renderer without the break.
+    assert live not in clean(text, 100)
+
+
+def test_dollar_signs_do_not_become_math():
+    # GitHub renders `\\$x\\$` as math even though the dollar signs are escaped.
+    assert clean("${a}/${b}", 100) == "\u200b\\${a}/\u200b\\${b}"
+
+
+def test_ordinary_words_are_left_alone():
+    text = "The high-level fee is 10000 for code 0xdeadbeef00 and deadline."
+    assert clean(text, 100) == text
+
+
+def outside_fences(markdown):
+    """What GitHub would interpret: everything that is not inside a code fence."""
+    kept, fence = [], ""
+    for line in markdown.split("\n"):
+        ticks = len(line) - len(line.lstrip("`"))
+        if fence:
+            fence = "" if line == fence else fence
+        elif ticks >= 3:
+            fence = line[:ticks]
+        else:
+            kept.append(line)
+    assert not fence, "a code fence was left open"
+    return "\n".join(kept)
+
+
+@pytest.mark.parametrize("hostile", HOSTILE)
+def test_hostile_text_is_inert_everywhere(hostile):
+    bad = finding(title=hostile, failure=hostile, evidence=hostile, path=f"{hostile}.py")
+    review_result = result(
+        bad,
+        reviewed=[bad["path"]],
+        unreviewed=[(bad["path"], "r")],
+        skipped=[(bad["path"], "r")],
+    )
+    bodies = [
+        build_payload(review_result, "abc")["comments"][0]["body"],
+        render_comment(review_result, "m", "c", "note", True).removeprefix(MARKER),
+        render_summary(review_result, "m", "c", "note", True),
+    ]
+    for body in bodies:
+        text = outside_fences(body)
+        assert not re.search(r"@\w", text)
+        assert not re.search(r"#\d|GH-\d", text)
+        assert "<" not in text and "![" not in text
+        assert not re.search(r"(?<!\\)\[", text)
+        assert "://" not in text and "www." not in text

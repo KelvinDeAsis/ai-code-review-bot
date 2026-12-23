@@ -1,5 +1,7 @@
 """Show a changed line together with the function around it, never a whole file or class."""
 
+from typing import NamedTuple
+
 import tree_sitter_javascript
 import tree_sitter_python
 import tree_sitter_typescript
@@ -8,6 +10,13 @@ from tree_sitter import Language, Node, Parser
 from reviewbot.diff import Line, parse_patch
 
 MAX_FUNCTION_LINES = 200
+
+
+class Row(NamedTuple):
+    number: int | None  # line number in the new file, only for lines in the diff
+    marker: str  # "+", "-", " " or "|"
+    text: str
+
 
 _PYTHON = Language(tree_sitter_python.language())
 _JAVASCRIPT = Language(tree_sitter_javascript.language())
@@ -132,28 +141,39 @@ def _function_lines(path: str, lines: list[Line], content: str) -> set[int]:
     return shown
 
 
-def render_file(path: str, patch: str | None, content: str | None) -> list[str]:
-    """One merged view in file order: the diff, plus the rest of each changed function."""
+def view_rows(path: str, patch: str | None, content: str | None) -> list[Row | None]:
+    """One merged view in file order: the diff, plus the rest of each changed function.
+
+    None marks skipped lines.
+    """
     lines = parse_patch(patch)
-    # (position in the new file, removed lines first, row text)
+    # (position in the new file, removed lines first, row)
     rows = [
-        (line.at, int(line.number is not None), f"{line.number or '':>6} {line.marker} {line.text}")
+        (line.at, int(line.number is not None), Row(line.number, line.marker, line.text))
         for line in lines
     ]
     if content is not None:
         source = content.split("\n")
         numbered = {line.number for line in lines}
         rows += [
-            (number, 1, f"{'':>6} | {source[number - 1].removesuffix(chr(13))}")
+            (number, 1, Row(None, "|", source[number - 1].removesuffix("\r")))
             for number in _function_lines(path, lines, content) - numbered
         ]
     rows.sort(key=lambda row: row[:2])  # stable, so removed lines keep their order
 
-    view: list[str] = []
+    view: list[Row | None] = []
     next_line = None
-    for position, is_new_line, text in rows:
+    for position, is_new_line, row in rows:
         if next_line is not None and position > next_line:
-            view.append(f"{'':>6} ...")
-        view.append(text)
+            view.append(None)
+        view.append(row)
         next_line = position + is_new_line
     return view
+
+
+def render_file(path: str, patch: str | None, content: str | None) -> list[str]:
+    """The view as the model reads it."""
+    return [
+        f"{row.number or '':>6} {row.marker} {row.text}" if row else f"{'':>6} ..."
+        for row in view_rows(path, patch, content)
+    ]

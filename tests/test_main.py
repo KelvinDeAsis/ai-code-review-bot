@@ -260,20 +260,56 @@ def gemini(handler):
     return lambda key, model: GeminiModel(key, model, transport=httpx.MockTransport(handler))
 
 
-def test_end_to_end_through_gemini(tmp_path):
-    reply = {
-        "status": "completed",
-        "steps": [
-            {
-                "type": "model_output",
-                "content": [{"type": "text", "text": json.dumps({"findings": [finding()]})}],
-            }
-        ],
-        "usage": {"total_input_tokens": 9, "total_output_tokens": 4, "total_thought_tokens": 2},
-    }
-    run = Run(tmp_path, make=gemini(lambda request: httpx.Response(200, json=reply)))
-    assert [c["line"] for c in run.posted[0]["comments"]] == [3]
-    assert "Tokens: 9 in, 4 out, 2 thinking." in run.summary
+def gemini_reply(data, tokens=(9, 4, 2)):
+    step = {"type": "model_output", "content": [{"type": "text", "text": json.dumps(data)}]}
+    usage = dict(
+        zip(
+            ("total_input_tokens", "total_output_tokens", "total_thought_tokens"),
+            tokens,
+            strict=True,
+        )
+    )
+    return httpx.Response(200, json={"status": "completed", "steps": [step], "usage": usage})
+
+
+def two_calls(*replies):
+    queue = list(replies)
+    return gemini(lambda request: queue.pop(0))
+
+
+def verdict(number, value):
+    return {"id": number, "verdict": value, "reason": "SECRET-REASON @octocat"}
+
+
+def test_end_to_end_through_gemini(tmp_path, capsys):
+    findings = {"findings": [finding(title="kept"), finding(title="gone")]}
+    checked = {"verdicts": [verdict(1, "keep"), verdict(2, "drop")]}
+    run = Run(tmp_path, make=two_calls(gemini_reply(findings), gemini_reply(checked, (5, 1, 1))))
+    [comment] = run.posted[0]["comments"]
+    assert "kept" in comment["body"]
+    assert "Tokens: 14 in, 5 out, 3 thinking." in run.summary
+    assert "Dropped: 1 by the second check." in run.summary
+    output = capsys.readouterr()
+    everything = [run.summary, output.out, output.err, json.dumps(run.posted), run.written[0][2]]
+    assert not any("SECRET-REASON" in text or "gone" in text for text in everything)
+
+
+@pytest.mark.parametrize(
+    "second",
+    [
+        httpx.Response(429, json={"error": {"code": "quota_exceeded", "message": "m"}}),
+        gemini_reply({"verdicts": [{"id": 7, "verdict": "keep", "reason": "SECRET-REASON"}]}),
+    ],
+)
+def test_end_to_end_with_a_failed_check(tmp_path, capsys, second):
+    run = Run(tmp_path, make=two_calls(gemini_reply({"findings": [finding()]}), second))
+    assert run.posted == []
+    body = run.written[0][2]
+    for text in (run.summary, body):
+        assert "could not be double-checked" in text
+        assert "No problems found" not in text and "ZeroDivisionError" not in text
+        assert "SECRET-REASON" not in text
+    assert "::warning::" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("key", ["bad\nsecretpart", "secretpart\u00e9"])
