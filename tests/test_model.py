@@ -236,3 +236,45 @@ def test_pr_content_cannot_forge_the_delimiter():
     # title, body and one file: the only real closing markers are ours
     assert first.count(f"\n<<<END {token}>>>") == 3
     assert '"a\\"\\n.py"' in first
+
+
+def test_count_tokens_request():
+    google = Google(httpx.Response(200, json={"totalTokens": 42}))
+    assert google.model.count_tokens("hello") == 42
+    [request] = google.requests
+    assert str(request.url) == (
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-test:countTokens"
+    )
+    assert request.headers["x-goog-api-key"] == KEY
+    assert json.loads(request.content) == {"contents": [{"parts": [{"text": "hello"}]}]}
+
+
+@pytest.mark.parametrize(
+    "response",
+    [
+        failed(429, "rate_limit_exceeded"),
+        httpx.Response(200, json={}),
+        httpx.Response(200, text="no"),
+        httpx.ReadTimeout("slow"),
+    ],
+)
+def test_count_tokens_failure_is_a_model_error(response):
+    google = Google(response)
+    with pytest.raises(ModelError):
+        google.model.count_tokens("hello")
+    assert (len(google.requests), google.waits) == (1, [])
+
+
+def test_count_tokens_never_sends_a_malformed_key():
+    google = Google(key="abc def")
+    with pytest.raises(ModelError):
+        google.model.count_tokens("hello")
+    assert google.requests == []
+
+
+def test_prompt_explains_context_lines_and_the_request_shows_them():
+    assert '"|"' in SYSTEM_PROMPT and "numbered line" in SYSTEM_PROMPT
+    file = ChangedFile(
+        "a.py", "@@ -2 +2 @@\n-    a = 0\n+    a = 1", content="def f():\n    a = 1\n"
+    )
+    assert "       | def f():" in sent(pull_request(file))["input"]

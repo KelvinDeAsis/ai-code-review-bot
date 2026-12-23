@@ -1,3 +1,4 @@
+import base64
 import json
 
 import httpx
@@ -45,3 +46,51 @@ def test_requests_are_authenticated_and_versioned():
 def test_error_status_raises():
     with pytest.raises(httpx.HTTPStatusError):
         client(lambda request: httpx.Response(422, json={})).create_review(5, {})
+
+
+def test_tree_maps_paths_to_mode_sha_and_size():
+    def handler(request):
+        assert request.url.path == "/repos/o/r/git/trees/abc"
+        assert request.url.params["recursive"] == "1"
+        entry = {"path": "a.py", "mode": "100644", "sha": "s1", "size": 3, "type": "blob"}
+        return httpx.Response(200, json={"tree": [entry], "truncated": True})
+
+    assert client(handler).get_tree("abc") == {"a.py": ("100644", "s1", 3)}
+
+
+def blob(payload):
+    return client(lambda request: httpx.Response(200, json=payload)).get_blob("s1")
+
+
+def test_blob_is_decoded():
+    text = "def f():\n    return 'é'\n" * 5
+    encoded = base64.encodebytes(text.encode()).decode()
+    assert blob({"content": encoded, "encoding": "base64"}) == text
+
+
+def test_blob_that_is_not_utf8_or_not_base64_is_none():
+    latin = base64.b64encode(b"caf\xe9").decode()
+    assert blob({"content": latin, "encoding": "base64"}) is None
+    assert blob({"content": "x", "encoding": "none"}) is None
+
+
+def test_comments_are_paginated_created_and_updated():
+    seen = []
+
+    def handler(request):
+        seen.append((request.method, request.url.path, request.url.params.get("page")))
+        if request.method == "GET":
+            count = 100 if request.url.params["page"] == "1" else 1
+            return httpx.Response(200, json=[{"id": i} for i in range(count)])
+        return httpx.Response(200, json={})
+
+    github = client(handler)
+    assert len(github.list_comments(5)) == 101
+    github.create_comment(5, "hi")
+    github.update_comment(9, "bye")
+    assert seen == [
+        ("GET", "/repos/o/r/issues/5/comments", "1"),
+        ("GET", "/repos/o/r/issues/5/comments", "2"),
+        ("POST", "/repos/o/r/issues/5/comments", None),
+        ("PATCH", "/repos/o/r/issues/comments/9", None),
+    ]

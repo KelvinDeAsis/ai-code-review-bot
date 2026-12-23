@@ -8,6 +8,9 @@ from reviewbot.review import ReviewResult
 
 TITLE_LIMIT = 150
 TEXT_LIMIT = 1000
+LIST_LIMIT = 20
+REPORT_LIMIT = 60_000  # GitHub rejects a comment over 65,536 characters
+MARKER = "<!-- ai-code-review-bot -->"
 ZERO_WIDTH_SPACE = "\u200b"
 
 
@@ -57,36 +60,95 @@ def build_payload(result: ReviewResult, head_sha: str) -> dict[str, Any]:
     }
 
 
-def render_summary(result: ReviewResult, note: str = "", list_findings: bool = False) -> str:
-    """The job summary. Only a complete read of at least one file may say no problems were found."""
-    parts = ["## AI code review"]
+def _outcome(result: ReviewResult) -> str:
+    """The headline. Only a complete review of at least one file may say no problems were found."""
     if not result.completed:
-        parts.append(f"**The review did not finish:** {clean(result.reason, TEXT_LIMIT)}")
-    elif result.findings:
-        parts.append(f"Possible problems found: {len(result.findings)}.")
-    elif result.unreviewed:
-        parts.append("Some files could not be reviewed. Nothing to report for the rest.")
-    elif not result.reviewed:
-        parts.append("No supported files to review.")
-    elif result.dropped:
-        parts.append("No findings could be posted.")
-    else:
-        parts.append("No problems found.")
+        return f"**The review did not finish:** {clean(result.reason, TEXT_LIMIT)}"
+    partial = "**Partly reviewed:** some files were not reviewed, so this is not a clean result."
+    if result.findings:
+        found = f"Possible problems found: {len(result.findings)}."
+        return f"{found}\n\n{partial}" if result.partial else found
+    if result.partial:
+        return partial
+    if not result.reviewed:
+        return "No supported files to review."
+    return "No findings could be posted." if result.dropped else "No problems found."
+
+
+def _listed(heading: str, items: list[str]) -> str:
+    rows = [f"- {item}" for item in items[:LIST_LIMIT]]
+    if len(items) > LIST_LIMIT:
+        rows.append(f"- and {len(items) - LIST_LIMIT} more")
+    return f"{heading}\n\n" + "\n".join(rows)
+
+
+def _report(
+    result: ReviewResult,
+    model: str = "",
+    commit: str = "",
+    note: str = "",
+    list_findings: bool = False,
+) -> str:
+    """The body shared by the job summary and the status comment."""
+    parts = ["## AI code review", _outcome(result)]
     if note:
         parts.append(note)
-    if result.unreviewed:
-        names = "\n".join(f"- {clean(path, TITLE_LIMIT)}" for path in result.unreviewed)
-        parts.append(f"Not reviewed (GitHub sent no diff):\n\n{names}")
+    if result.completed and result.reviewed:
+        names = [clean(path, TITLE_LIMIT) for path in result.reviewed]
+        parts.append(_listed(f"Files reviewed: {len(names)}", names))
+    left_out = [
+        f"{clean(path, TITLE_LIMIT)}: {reason}"
+        for path, reason in result.unreviewed + result.skipped
+    ]
+    if left_out:
+        parts.append(_listed(f"Files not reviewed: {len(left_out)}", left_out))
+    if result.other_files:
+        parts.append(f"Also not reviewed: {result.other_files} files of other types.")
+    if result.file_limit:
+        parts.append("GitHub lists at most 3,000 files, so the rest were not reviewed.")
     if result.dropped:
         parts.append(f"{result.dropped} findings dropped because they were not on a diff line.")
+    details = []
+    if model:
+        details.append(f"Model: {clean(model, TITLE_LIMIT)}")
+    if commit:
+        details.append(f"Commit: {clean(commit[:7], TITLE_LIMIT)}")
     if result.input_tokens:
-        parts.append(
+        details.append(
             f"Tokens: {result.input_tokens} in, {result.output_tokens} out, "
             f"{result.thinking_tokens} thinking."
         )
+    if details:
+        parts.append("  \n".join(details))
     if list_findings:
-        parts += [
-            f"### {clean(f.path, TITLE_LIMIT)}:{f.line}\n\n{_finding_text(f)}"
-            for f in result.findings
-        ]
+        length = sum(len(part) + 2 for part in parts)
+        for shown, f in enumerate(result.findings):
+            text = f"### {clean(f.path, TITLE_LIMIT)}:{f.line}\n\n{_finding_text(f)}"
+            length += len(text) + 2
+            if length > REPORT_LIMIT:
+                parts.append(f"{len(result.findings) - shown} more findings not shown.")
+                break
+            parts.append(text)
     return "\n\n".join(parts) + "\n"
+
+
+def render_summary(
+    result: ReviewResult,
+    model: str = "",
+    commit: str = "",
+    note: str = "",
+    list_findings: bool = False,
+) -> str:
+    """The job summary."""
+    return _report(result, model, commit, note, list_findings)
+
+
+def render_comment(
+    result: ReviewResult,
+    model: str = "",
+    commit: str = "",
+    note: str = "",
+    list_findings: bool = False,
+) -> str:
+    """The status comment: the marker that identifies it, then the same report."""
+    return f"{MARKER}\n{_report(result, model, commit, note, list_findings)}"

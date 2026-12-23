@@ -29,7 +29,7 @@ def test_only_supported_extensions_reach_the_model():
 def test_no_supported_files_makes_no_model_call():
     model = FakeModel()
     result = review(pull_request(ChangedFile("README.md", PATCH)), model)
-    assert result.completed and result.reviewed == 0
+    assert result.completed and result.reviewed == []
     assert model.requests == []
 
 
@@ -42,8 +42,8 @@ def test_a_supported_file_without_a_patch_is_reported_as_unreviewed():
         ChangedFile("__init__.py", None, status="added", changes=0),
     ]
     result = review(pull_request(*files), FakeModel())
-    assert result.unreviewed == ["huge.py"]
-    assert result.reviewed == 1
+    assert result.unreviewed == [("huge.py", "GitHub sent no diff")]
+    assert result.reviewed == ["app.py"] and result.partial
 
 
 @pytest.mark.parametrize(
@@ -98,3 +98,33 @@ def test_a_model_error_is_not_finished_and_says_why():
     result = review(pull_request(), FakeModel(error=ModelError("the daily limit is used up")))
     assert not result.completed
     assert result.reason == "the daily limit is used up"
+
+
+def test_skipped_and_unsupported_files_are_recorded_and_are_not_partial():
+    files = [
+        ChangedFile("app.py", PATCH),
+        ChangedFile("dist/out.js", PATCH),
+        ChangedFile("link.py", PATCH, mode="120000"),
+        ChangedFile("generated/big.py", None, changes=9000),
+        ChangedFile("README.md", PATCH),
+        ChangedFile("logo.png", None, changes=0),
+    ]
+    model = FakeModel()
+    result = review(pull_request(*files), model)
+    assert [f.path for f in model.requests[0].files] == ["app.py"]
+    assert [path for path, _ in result.skipped] == ["dist/out.js", "link.py", "generated/big.py"]
+    assert result.other_files == 2
+    assert not result.partial
+
+
+def test_file_content_marked_generated_is_still_reviewed():
+    patch = "@@ -0,0 +1 @@\n+# Code generated. DO NOT EDIT."
+    model = FakeModel()
+    review(pull_request(ChangedFile("a.py", patch)), model)
+    assert len(model.requests) == 1
+
+
+def test_the_file_limit_makes_a_review_partial():
+    pr = pull_request()
+    pr.file_limit_reached = True
+    assert review(pr, FakeModel()).partial
