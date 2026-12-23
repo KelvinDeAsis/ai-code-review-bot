@@ -34,15 +34,21 @@ def haystacks(path: str, patch: str | None, content: str | None) -> list[str]:
     return found
 
 
-def is_quoted(evidence: str, hay: list[str]) -> bool:
-    """Whether the quote is there, as written or with the row prefixes copied along removed."""
+def _quotes(evidence: str) -> list[str]:
+    """The quote as written, and with the row prefixes copied along removed."""
     lines = evidence.split("\n")
     unprefixed = [
         line[match.end() :] if (match := _ROW_PREFIX.match(line)) else line for line in lines
     ]
-    for form in (lines, unprefixed):
-        quote = _flat(form)
-        # Punctuation alone, such as "):", is found in almost any file.
-        if any(c.isalnum() for c in quote) and any(quote in text for text in hay):
-            return True
-    return False
+    # Punctuation alone, such as "):", is found in almost any file.
+    return [q for q in (_flat(lines), _flat(unprefixed)) if any(c.isalnum() for c in q)]
+
+
+def is_quoted(evidence: str, hay: list[str]) -> bool:
+    """Whether the quote is really there."""
+    return any(quote in text for quote in _quotes(evidence) for text in hay)
+
+
+def overlap(evidence: str, other: str) -> bool:
+    """Whether one of two quotes contains the other."""
+    return any(a in b or b in a for a in _quotes(evidence) for b in _quotes(other))

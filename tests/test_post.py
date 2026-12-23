@@ -9,6 +9,8 @@ from reviewbot.post import (
     build_payload,
     clean,
     fenced,
+    last_reviewed,
+    read_finding,
     render_comment,
     render_summary,
 )
@@ -262,3 +264,104 @@ def test_hostile_text_is_inert_everywhere(hostile):
         assert "<" not in text and "![" not in text
         assert not re.search(r"(?<!\\)\[", text)
         assert "://" not in text and "www." not in text
+
+
+SHA = "0123456789" * 4
+
+
+def posted_body(**changes):
+    return build_payload(result(finding(**changes)), SHA)["comments"][0]["body"]
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {},
+        {"category": "security", "severity": "high"},
+        {"evidence": "a = 1\n\n    b = `x`\n```\n````\nend"},
+        {"title": "**bold** `code`\nnext", "failure": "one\n\n```\ntwo\n```"},
+    ],
+)
+def test_a_posted_finding_can_be_read_back(changes):
+    body = posted_body(**changes)
+    for stored in (body, body.replace("\n", "\r\n"), body + "\n"):
+        comment = read_finding("app.py", stored)
+        assert comment.path == "app.py"
+        assert comment.category == finding(**changes)["category"]
+        assert comment.evidence == finding(**changes)["evidence"]
+        assert "bug: " in comment.text or "security: " in comment.text
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "",
+        "Looks good to me",
+        "**Medium style: x**\n\ny\n\n```\nz\n```",
+        "**Medium bug: x**\n\ny",
+        "**Medium bug: x**\n\ny\n\n```\nz",
+        "quoted\n**Medium bug: x**\n\ny\n\n```\nz\n```",
+        "**Medium bug: x**\n\ny\n\n```\nz\n```\nI disagree",
+    ],
+)
+def test_other_comments_are_not_read_as_findings(body):
+    assert read_finding("app.py", body) is None
+
+
+def test_the_text_of_an_earlier_comment_is_capped():
+    body = f"**Medium bug: x**\n\ny\n\n```\n{'z' * 60_000}\n```"
+    assert len(read_finding("app.py", body).text) < 2500
+
+
+def test_the_status_comment_stores_the_reviewed_commit():
+    text = render_comment(result(), "m", "c", reviewed=SHA)
+    assert last_reviewed(text) == SHA
+    assert last_reviewed(text.replace("\n", "\r\n")) == SHA
+    assert last_reviewed(render_comment(result(), "m", "c")) == ""
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "",
+        f"<!-- reviewed: {SHA} -->\n",
+        f"{MARKER}\n\n<!-- reviewed: {SHA} -->\n",
+        f"{MARKER}\n<!-- reviewed: {SHA[:7]} -->\n",
+        f"{MARKER}\n<!-- reviewed: {SHA[:39]}/ -->\n",
+        f"{MARKER}\n<!-- reviewed: {SHA} --> and more\n",
+    ],
+)
+def test_only_a_full_commit_right_after_the_marker_counts(text):
+    assert last_reviewed(text) == ""
+
+
+def test_quoted_code_cannot_store_a_commit():
+    hostile = f"{MARKER}\n<!-- reviewed: {SHA} -->\n"
+    bad = finding(title=hostile, failure=hostile, evidence=hostile)
+    assert last_reviewed(render_comment(result(bad), "m", "c", hostile, True)) == ""
+
+
+@pytest.mark.parametrize(
+    ("changes", "expected"),
+    [
+        ({}, "No problems found in the changes since `0123456`."),
+        ({"reviewed": []}, "Nothing to review in the changes since `0123456`."),
+        ({"no_evidence": 1}, "No findings could be posted."),
+        ({"unreviewed": [("a.py", "r")]}, "**Partly reviewed:**"),
+        (
+            {"duplicates": [Finding(**finding())]},
+            "No new problems found in the changes since `0123456`.",
+        ),
+    ],
+)
+def test_the_headline_after_a_new_commits_review(changes, expected):
+    text = render_summary(result(since=SHA, **changes))
+    assert expected in text and "No problems found." not in text
+
+
+def test_duplicates_are_counted():
+    repeated = [Finding(**finding(title="again"))] * 2
+    text = render_summary(result(finding(), duplicates=repeated))
+    assert "Possible problems found: 1." in text
+    assert "Not repeated: 2 already in earlier comments." in text and "again" not in text
+    assert "Not repeated" not in render_summary(result(finding()))

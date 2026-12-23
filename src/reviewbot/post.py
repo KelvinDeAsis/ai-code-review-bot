@@ -4,13 +4,21 @@ import re
 from typing import Any
 
 from reviewbot.model import Finding
-from reviewbot.review import ReviewResult
+from reviewbot.review import EarlierComment, ReviewResult
 
 TITLE_LIMIT = 150
 TEXT_LIMIT = 1000
 LIST_LIMIT = 20
 REPORT_LIMIT = 60_000  # GitHub rejects a comment over 65,536 characters
 MARKER = "<!-- ai-code-review-bot -->"
+# Only right after the marker: further down, the comment can quote code from the pull request.
+_REVIEWED = re.compile(re.escape(MARKER) + r"\r?\n<!-- reviewed: ([0-9a-f]{40,64}) -->\r?\n")
+# What _finding_text writes. The title and the failure are one line each.
+_FINDING = re.compile(
+    r"\*\*[A-Z][a-z]+ (?P<category>bug|security): [^\n]*\*\*\n\n[^\n]*\n\n"
+    r"(?P<fence>`{3,})\n(?P<evidence>.*)\n(?P=fence)\s*",
+    re.DOTALL,
+)
 ZERO_WIDTH_SPACE = "\u200b"
 
 
@@ -53,6 +61,21 @@ def _finding_text(finding: Finding) -> str:
     )
 
 
+def read_finding(path: str, body: str) -> EarlierComment | None:
+    """The finding in a comment the bot posted before, or None if it is some other comment."""
+    match = _FINDING.fullmatch(body.replace("\r\n", "\n"))
+    if not match:
+        return None
+    text = body[: TITLE_LIMIT + 2 * TEXT_LIMIT]
+    return EarlierComment(path, match["category"], match["evidence"], text)
+
+
+def last_reviewed(body: str) -> str:
+    """The commit a status comment says was the last one fully reviewed, or an empty string."""
+    match = _REVIEWED.match(body)
+    return match[1] if match else ""
+
+
 def build_payload(result: ReviewResult, head_sha: str) -> dict[str, Any]:
     return {
         "commit_id": head_sha,
@@ -72,17 +95,20 @@ def _outcome(result: ReviewResult) -> str:
     """The headline. Only a complete review of at least one file may say no problems were found."""
     if not result.completed:
         return f"**The review did not finish:** {clean(result.reason, TEXT_LIMIT)}"
+    # Without this, problems in earlier comments would look resolved.
+    since = f" in the changes since `{result.since[:7]}`" if result.since else ""
     partial = "**Partly reviewed:** some files were not reviewed, so this is not a clean result."
     if result.findings:
-        found = f"Possible problems found: {len(result.findings)}."
+        found = f"Possible problems found{since}: {len(result.findings)}."
         return f"{found}\n\n{partial}" if result.partial else found
     if result.partial:
         return partial
     if not result.reviewed:
-        return "No supported files to review."
+        return f"Nothing to review{since}." if since else "No supported files to review."
     # "No problems" is only true if the second check, not the gate, removed every finding.
-    lost = result.off_diff or result.no_evidence
-    return "No findings could be posted." if lost else "No problems found."
+    if result.off_diff or result.no_evidence:
+        return "No findings could be posted."
+    return f"No {'new ' if result.duplicates else ''}problems found{since}."
 
 
 def _dropped(result: ReviewResult) -> str:
@@ -93,6 +119,12 @@ def _dropped(result: ReviewResult) -> str:
     ]
     parts = ", ".join(f"{count} {why}" for count, why in counts if count)
     return f"Dropped: {parts}." if parts else ""
+
+
+def _duplicates(result: ReviewResult) -> str:
+    count = len(result.duplicates)
+    where = "an earlier comment" if count == 1 else "earlier comments"
+    return f"Not repeated: {count} already in {where}." if count else ""
 
 
 def _listed(heading: str, items: list[str]) -> str:
@@ -128,6 +160,8 @@ def _report(
         parts.append("GitHub lists at most 3,000 files, so the rest were not reviewed.")
     if dropped := _dropped(result):
         parts.append(dropped)
+    if duplicates := _duplicates(result):
+        parts.append(duplicates)
     details = []
     if model:
         details.append(f"Model: {clean(model, TITLE_LIMIT)}")
@@ -169,6 +203,11 @@ def render_comment(
     commit: str = "",
     note: str = "",
     list_findings: bool = False,
+    reviewed: str = "",
 ) -> str:
-    """The status comment: the marker that identifies it, then the same report."""
-    return f"{MARKER}\n{_report(result, model, commit, note, list_findings)}"
+    """The status comment: the marker that identifies it, then the same report.
+
+    `reviewed` is the last fully reviewed commit, where the next review starts.
+    """
+    stored = f"<!-- reviewed: {reviewed} -->\n" if reviewed else ""
+    return f"{MARKER}\n{stored}{_report(result, model, commit, note, list_findings)}"

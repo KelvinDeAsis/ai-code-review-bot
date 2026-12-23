@@ -1,6 +1,7 @@
 """Shared test doubles. Nothing here touches the network."""
 
 import json
+from collections.abc import Mapping
 from typing import Any
 
 from reviewbot.model import Finding, ModelReply
@@ -50,6 +51,7 @@ class FakeModel:
         self.check_status = check_status
         self.check_error = check_error
         self.checks: list[tuple[PullRequest, list[Finding]]] = []
+        self.repeats: Mapping[int, list[str]] | None = None
 
     def count_tokens(self, text: str) -> int:
         return len(text) // 4
@@ -62,8 +64,14 @@ class FakeModel:
             self.status, self.text, input_tokens=100, output_tokens=20, thinking_tokens=30
         )
 
-    def check(self, pr: PullRequest, findings: list[Finding]) -> ModelReply:
+    def check(
+        self,
+        pr: PullRequest,
+        findings: list[Finding],
+        repeats: Mapping[int, list[str]] | None = None,
+    ) -> ModelReply:
         self.checks.append((pr, findings))
+        self.repeats = repeats
         if self.check_error:
             raise self.check_error
         verdicts = self.verdicts or ("keep",) * len(findings)

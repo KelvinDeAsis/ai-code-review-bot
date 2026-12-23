@@ -8,6 +8,7 @@ import httpx
 PAGE_SIZE = 100
 MAX_PAGES = 30  # GitHub lists at most 3,000 files for a pull request
 MAX_FILES = PAGE_SIZE * MAX_PAGES
+MAX_COMPARED_FILES = 300  # GitHub lists at most this many for a comparison
 
 
 class GitHubClient:
@@ -41,6 +42,13 @@ class GitHubClient:
     def list_files(self, number: int) -> list[dict[str, Any]]:
         return self._list(f"/pulls/{number}/files")
 
+    def compare(self, base: str, head: str) -> dict[str, Any]:
+        """What changed between two commits. One commit per page, because only files are used."""
+        comparison: dict[str, Any] = self._send(
+            "GET", f"/compare/{base}...{head}", params={"per_page": 1}
+        )
+        return comparison
+
     def _list(self, url: str) -> list[dict[str, Any]]:
         items: list[dict[str, Any]] = []
         for page in range(1, MAX_PAGES + 1):
@@ -67,6 +75,10 @@ class GitHubClient:
 
     def list_comments(self, number: int) -> list[dict[str, Any]]:
         return self._list(f"/issues/{number}/comments")
+
+    def list_review_comments(self, number: int) -> list[dict[str, Any]]:
+        """The comments on lines of the diff, from every review."""
+        return self._list(f"/pulls/{number}/comments")
 
     def create_comment(self, number: int, body: str) -> None:
         self._send("POST", f"/issues/{number}/comments", json={"body": body})

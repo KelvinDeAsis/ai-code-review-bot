@@ -1,5 +1,6 @@
 """The review pipeline. It reads no environment and never talks to GitHub."""
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from typing import Protocol
 
@@ -7,7 +8,7 @@ from pydantic import BaseModel, ValidationError
 
 from reviewbot import budget, filters
 from reviewbot.diff import right_side_lines
-from reviewbot.evidence import haystacks, is_quoted
+from reviewbot.evidence import haystacks, is_quoted, overlap
 from reviewbot.model import Finding, Findings, ModelError, ModelReply, Verdicts
 
 _STATUSES = {
@@ -15,6 +16,7 @@ _STATUSES = {
     "failed": "Gemini reported that the request failed",
     "cancelled": "the request was cancelled",
 }
+MAX_REPEATS = 3  # earlier comments shown to the model for one finding, newest first
 
 
 @dataclass(frozen=True)
@@ -27,12 +29,24 @@ class ChangedFile:
     content: str | None = None  # the file at the head commit; None means review the diff alone
 
 
+@dataclass(frozen=True)
+class EarlierComment:
+    """A finding this bot already posted on the pull request."""
+
+    path: str
+    category: str
+    evidence: str
+    text: str
+
+
 @dataclass
 class PullRequest:
     title: str
     body: str
     files: list[ChangedFile]
     file_limit_reached: bool = False  # GitHub listed only some of the changed files
+    since: str = ""  # the files hold only what changed after this commit; empty means everything
+    earlier: list[EarlierComment] = field(default_factory=list)  # oldest first
 
 
 @dataclass
@@ -47,6 +61,8 @@ class ReviewResult:
     file_limit: bool = False
     before_check: list[Finding] = field(default_factory=list)  # what the second call was asked
     rejected: list[tuple[Finding, str]] = field(default_factory=list)  # with the model's reason
+    duplicates: list[Finding] = field(default_factory=list)  # already in an earlier comment
+    since: str = ""  # the review covers only what changed after this commit
     off_diff: int = 0  # findings that pointed outside the diff
     no_evidence: int = 0  # findings whose quoted code could not be found
     input_tokens: int = 0
@@ -64,10 +80,15 @@ class ModelClient(Protocol):
 
     def find(self, pr: PullRequest) -> ModelReply: ...
 
-    def check(self, pr: PullRequest, findings: list[Finding]) -> ModelReply: ...
+    def check(
+        self,
+        pr: PullRequest,
+        findings: list[Finding],
+        repeats: Mapping[int, list[str]] | None = None,
+    ) -> ModelReply: ...
 
 
-def _has_nothing_to_review(file: ChangedFile) -> bool:
+def has_nothing_to_review(file: ChangedFile) -> bool:
     """A missing patch is expected for deletions, pure renames and new empty files."""
     return file.status == "removed" or (file.status in ("added", "renamed") and not file.changes)
 
@@ -87,13 +108,13 @@ def _sort_files(pr: PullRequest, result: ReviewResult) -> list[ChangedFile]:
             result.skipped.append((file.path, reason))
         elif file.patch:
             files.append(file)
-        elif not _has_nothing_to_review(file):
+        elif not has_nothing_to_review(file):
             result.unreviewed.append((file.path, "GitHub sent no diff"))
     return files
 
 
 def review(pr: PullRequest, model_client: ModelClient) -> ReviewResult:
-    result = ReviewResult(file_limit=pr.file_limit_reached)
+    result = ReviewResult(file_limit=pr.file_limit_reached, since=pr.since)
     candidates = _sort_files(pr, result)
     if not candidates:
         return result
@@ -170,16 +191,36 @@ def _evidence_gate(
     return backed
 
 
+def _possible_repeats(found: list[Finding], earlier: list[EarlierComment]) -> dict[int, list[str]]:
+    """The earlier comments each finding may repeat, by the finding's number."""
+    repeats = {}
+    for number, finding in enumerate(found, start=1):
+        texts = [
+            comment.text
+            for comment in reversed(earlier)
+            if (comment.path, comment.category) == (finding.path, finding.category)
+            and overlap(comment.evidence, finding.evidence)
+        ]
+        if texts:
+            repeats[number] = texts[:MAX_REPEATS]
+    return repeats
+
+
 def _double_check(
     result: ReviewResult, pr: PullRequest, found: list[Finding], model_client: ModelClient
 ) -> None:
     """A second call tries to disprove the findings; only those it keeps are posted."""
-    verdicts = _read(result, model_client.check(pr, found), Verdicts).verdicts
+    repeats = _possible_repeats(found, pr.earlier)
+    verdicts = _read(result, model_client.check(pr, found, repeats), Verdicts).verdicts
     if sorted(v.id for v in verdicts) != list(range(1, len(found) + 1)):
         raise ModelError("the model's reply was not valid")
     by_id = {v.id: v for v in verdicts}
     for number, finding in enumerate(found, start=1):
-        if by_id[number].verdict == "keep":
-            result.findings.append(finding)
-        else:
+        verdict = by_id[number].verdict
+        if verdict == "drop":
             result.rejected.append((finding, by_id[number].reason))
+        elif verdict == "duplicate" and number in repeats:
+            result.duplicates.append(finding)
+        else:
+            # Including a "duplicate" of no earlier comment: it was not disproved, so post it.
+            result.findings.append(finding)

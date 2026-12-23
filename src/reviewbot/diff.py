@@ -36,3 +36,35 @@ def parse_patch(patch: str | None) -> list[Line]:
 def right_side_lines(patch: str | None) -> dict[int, str]:
     """The lines GitHub accepts an inline comment on: added and context lines."""
     return {line.number: line.text for line in parse_patch(patch) if line.number is not None}
+
+
+def shared_changes(newer: str, whole: str) -> str:
+    """The changes in `newer` on lines that `whole` shows, as a patch. Both end at the same commit.
+
+    A merge from the base branch puts changes in `newer` that the pull request did not make.
+    A new line that `whole` shows as unchanged still counts: Git can match repeated lines
+    differently in the two diffs, and skipping it would leave it unreviewed.
+    """
+    shown = right_side_lines(whole)
+    hunks: list[list[Line]] = []
+    expected = None
+    for line in parse_patch(newer):
+        if line.number is None:
+            # Removed since: no line of `whole` to match, so keep it when it sat beside one.
+            if line.at not in shown and line.at - 1 not in shown:
+                continue
+        elif line.number not in shown:
+            continue
+        if line.at != expected:
+            hunks.append([])
+        hunks[-1].append(line)
+        expected = line.at + (line.number is not None)
+
+    rows = []
+    for hunk in hunks:
+        if all(line.marker == " " for line in hunk):
+            continue
+        size = sum(line.number is not None for line in hunk)
+        rows.append(f"@@ -0,0 +{hunk[0].at - (size == 0)},{size} @@")  # the old side is not used
+        rows += [line.marker + line.text for line in hunk]
+    return "\n".join(rows)
