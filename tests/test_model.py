@@ -121,28 +121,36 @@ def test_daily_quota_is_never_retried():
     assert (len(google.requests), google.waits) == (1, [])
 
 
-RETRYABLE = [(429, "rate_limit_exceeded"), (429, "too_many_requests"), (503, "unavailable")]
+SHORT_LIMITS = ["rate_limit_exceeded", "too_many_requests"]
 
 
-@pytest.mark.parametrize(("status", "code"), RETRYABLE)
-def test_retried_once_then_succeeds(status, code):
-    google = Google(failed(status, code), ok())
+@pytest.mark.parametrize("code", SHORT_LIMITS)
+def test_a_short_limit_is_retried_once(code):
+    google = Google(failed(429, code), ok())
     assert google.find().status == "completed"
     assert (len(google.requests), google.waits) == (2, [30])
 
+    google = Google(failed(429, code), failed(429, code), ok())
+    assert "per-minute limit" in google.error()
+    assert (len(google.requests), google.waits) == (2, [30])
 
-@pytest.mark.parametrize(
-    ("status", "code", "expected"),
-    [
-        (429, "rate_limit_exceeded", "per-minute limit"),
-        (429, "too_many_requests", "per-minute limit"),
-        (503, "unavailable", "HTTP 503"),
-    ],
-)
-def test_retried_only_once(status, code, expected):
-    google = Google(failed(status, code), failed(status, code), ok())
-    assert expected in google.error()
-    assert (len(google.requests), len(google.waits)) == (2, 1)
+
+def test_an_overloaded_model_is_retried_three_times():
+    busy = failed(503, "service_unavailable")
+    google = Google(busy, busy, busy, ok())
+    assert google.find().status == "completed"
+    assert google.waits == [15, 30, 60]
+
+    google = Google(busy, busy, busy, busy, ok())
+    assert "overloaded" in google.error()
+    assert (len(google.requests), google.waits) == (4, [15, 30, 60])
+
+
+def test_each_kind_of_retry_has_its_own_limit():
+    busy, limited = failed(503, "service_unavailable"), failed(429, "rate_limit_exceeded")
+    google = Google(busy, limited, busy, limited, ok())
+    assert "per-minute limit" in google.error()
+    assert google.waits == [15, 30, 30]
 
 
 @pytest.mark.parametrize(

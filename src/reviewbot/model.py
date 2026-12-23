@@ -132,9 +132,9 @@ def _error_details(response: httpx.Response) -> tuple[str, str]:
         return "", ""
 
 
-def _retry_delay(response: httpx.Response) -> int:
+def _retry_delay(response: httpx.Response, default: int) -> int:
     header = response.headers.get("retry-after", "")
-    return min(int(header), 60) if re.fullmatch(r"[0-9]{1,9}", header) else 30
+    return min(int(header), 60) if re.fullmatch(r"[0-9]{1,9}", header) else default
 
 
 def _parse_reply(response: httpx.Response) -> ModelReply:
@@ -191,12 +191,15 @@ class GeminiModel:
             "generation_config": {"max_output_tokens": MAX_TOKENS, "thinking_level": "medium"},
             "response_format": {"type": "text", "mime_type": "application/json", "schema": SCHEMA},
         }
-        response = self._post(API_URL, payload)
-        code, _ = _error_details(response)
-        short_limit = response.status_code == 429 and code in _SHORT_LIMITS
-        if code != "quota_exceeded" and (short_limit or response.status_code == 503):
-            self._sleep(_retry_delay(response))
+        # Seconds to wait before each retry. The free tier is often overloaded for a short time.
+        waits = {429: [30], 503: [15, 30, 60]}
+        while True:
             response = self._post(API_URL, payload)
+            code, _ = _error_details(response)
+            left = waits.get(response.status_code)
+            if not left or (response.status_code == 429 and code not in _SHORT_LIMITS):
+                break
+            self._sleep(_retry_delay(response, left.pop(0)))
         if not response.is_success:
             raise ModelError(self._explain(response))
         return _parse_reply(response)
@@ -223,6 +226,8 @@ class GeminiModel:
             return "the free daily limit is used up; it resets at midnight Pacific time"
         if status == 429 and code in _SHORT_LIMITS:
             return "the per-minute limit was still exceeded after one retry"
+        if status == 503:
+            return "Gemini is overloaded right now (HTTP 503). Run this job again later"
         if status in (401, 403):
             return f"the Gemini API key was rejected (HTTP {status})"
         details = f"{code} {message}".replace(self._api_key, "[key]").strip()
