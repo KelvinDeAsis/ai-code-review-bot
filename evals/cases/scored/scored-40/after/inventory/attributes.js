@@ -8,26 +8,36 @@ function isPlainObject(value) {
   return prototype === Object.prototype || prototype === null;
 }
 
-function mergeDeep(target, source) {
-  for (const key of Object.keys(source)) {
-    const incoming = source[key];
-    if (isPlainObject(incoming) && isPlainObject(target[key])) {
-      mergeDeep(target[key], incoming);
-    } else if (isPlainObject(incoming)) {
-      target[key] = mergeDeep({}, incoming);
-    } else {
-      target[key] = incoming;
+function mergePatch(target, patch, prefix = [], changedPaths = []) {
+  for (const [key, value] of Object.entries(patch)) {
+    const path = [...prefix, key];
+    const existing = Object.hasOwn(target, key) ? target[key] : undefined;
+    if (isPlainObject(existing) && isPlainObject(value)) {
+      mergePatch(existing, value, path);
+      continue;
     }
+    Object.defineProperty(target, key, {
+      value: structuredClone(value),
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    });
+    changedPaths.push(path);
   }
-  return target;
+  return changedPaths;
 }
 
-function applyAttributePatch(target, patch) {
-  const base = isPlainObject(target) ? structuredClone(target) : {};
-  if (!isPlainObject(patch)) {
-    throw new TypeError("Attribute patch must be a plain object");
+// Both attribute objects come from JSON. The caller persists the attributes and audit event together.
+function prepareAttributeUpdate(sku, actorId, attributes, patch) {
+  if (!isPlainObject(attributes) || !isPlainObject(patch)) {
+    throw new TypeError("Attributes and patch must be objects");
   }
-  return mergeDeep(base, patch);
+  const updated = structuredClone(attributes);
+  const changedPaths = mergePatch(updated, patch);
+  return {
+    attributes: updated,
+    auditEvent: { type: "inventory.attributes.updated", sku, actorId, changedPaths },
+  };
 }
 
-module.exports = { isPlainObject, mergeDeep, applyAttributePatch };
+module.exports = { prepareAttributeUpdate };

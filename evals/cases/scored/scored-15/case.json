@@ -6,8 +6,8 @@
   "body": "Lets report owners register their own HTTPS callbacks for scheduled deliveries. Previously, callback URLs came from deployment configuration.",
   "answer": {
     "path": "reporting/webhooks.py",
-    "start_line": 18,
-    "end_line": 18,
+    "start_line": 20,
+    "end_line": 20,
     "quote": "if hostname in BLOCKED_HOSTS or hostname.endswith(\".local\"):",
     "category": "security",
     "cwe": "CWE-918",
