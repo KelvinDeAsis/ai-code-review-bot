@@ -1,0 +1,17 @@
+{
+  "id": "scored-39",
+  "language": "python",
+  "kind": "planted",
+  "title": "Keep shipment sync running when carrier requests time out",
+  "body": "Catches TimeoutError and OSError in fetch_carrier_status returning None so a single unreachable shipment does not abort the batch, and skips update_status when no payload is returned.",
+  "answer": {
+    "path": "tracking/carrier_client.py",
+    "start_line": 29,
+    "end_line": 29,
+    "quote": "return None",
+    "category": "bug",
+    "cwe": null,
+    "why": "fetch_carrier_status swallows TimeoutError and OSError and returns None without signaling failure. In sync_pending_shipments, repo.mark_checked(shipment_id) still runs when status is None, so failed carrier lookups are silently marked as checked and shipments stay permanently stale during outages."
+  },
+  "notes": ""
+}

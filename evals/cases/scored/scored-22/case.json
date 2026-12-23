@@ -1,0 +1,9 @@
+{
+  "id": "scored-22",
+  "language": "python",
+  "kind": "clean",
+  "title": "Enforce timezone-aware dates and support refund deductions",
+  "body": "Requires timezone-aware datetimes for cancellation refund calculations, adds optional fixed deductions, and adds summarize_refund for API responses.",
+  "answer": null,
+  "notes": "Three patterns look suspicious at a glance: (1) `(start_at - cancelled_at).total_seconds()` can silently fail across DST boundaries or mix naive/aware datetimes, but `_require_aware` rejects naive datetimes so UTC-normalized instants are subtracted accurately. (2) `deductions_cents: list[int] | None = None` looks like a mutable default risk, but it defaults to None and is never mutated. (3) `sorted(tiers, reverse=True)` looks backwards, but descending order is required so the highest qualifying min_hours tier matches first."
+}

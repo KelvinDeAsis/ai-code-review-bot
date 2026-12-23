@@ -1,0 +1,17 @@
+{
+  "id": "scored-25",
+  "language": "typescript",
+  "kind": "planted",
+  "title": "Add role assignment checks and member revocation",
+  "body": "Extracts canManageFolder and canAssignRole helpers to prevent privilege escalation in updateMemberRole, and adds revokeMember for removing users from shared folders.",
+  "answer": {
+    "path": "permissions/service.ts",
+    "start_line": 48,
+    "end_line": 48,
+    "quote": "if (!hasRoleAtLeast(actor, \"admin\")) {",
+    "category": "security",
+    "cwe": "CWE-285",
+    "why": "revokeMember only calls hasRoleAtLeast(actor, 'admin') instead of canManageFolder(actor, folder), omitting the actor.orgId === folder.orgId check. An admin from orgA can revoke any member from a folder belonging to orgB by passing orgB's folderId."
+  },
+  "notes": ""
+}

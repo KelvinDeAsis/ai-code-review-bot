@@ -1,0 +1,17 @@
+{
+  "id": "scored-20",
+  "language": "javascript",
+  "kind": "planted",
+  "title": "Cache queue settings to reduce store lookups",
+  "body": "Adds a 60-second in-memory TTL cache in QueueConfigLoader so JobScheduler does not query the backing store on every dispatch check.",
+  "answer": {
+    "path": "queues/config.js",
+    "start_line": 16,
+    "end_line": 16,
+    "quote": "const cacheKey = queueName;",
+    "category": "bug",
+    "cwe": null,
+    "why": "The cache key omits tenantId. If tenantA has maxConcurrency=20 for queue 'emails' and is queried first, tenantB (maxConcurrency=2) receives tenantA's cached config for 60 seconds and is allowed to dispatch up to 20 concurrent jobs."
+  },
+  "notes": ""
+}

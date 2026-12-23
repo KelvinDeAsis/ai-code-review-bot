@@ -1,0 +1,17 @@
+{
+  "id": "scored-01",
+  "language": "python",
+  "kind": "planted",
+  "title": "Add tag filter and configurable sorting to document search",
+  "body": "Adds optional tag filtering and sort_by/sort_dir parameters to workspace document search while keeping limit and offset bounded.",
+  "answer": {
+    "path": "search/query_builder.py",
+    "start_line": 46,
+    "end_line": 46,
+    "quote": "order_clause = f\"ORDER BY {filters.sort_by} {direction}\"",
+    "category": "security",
+    "cwe": "CWE-89",
+    "why": "filters.sort_by comes straight from raw_params.get('sort_by') via normalize_sort_field (which only strips whitespace) and is interpolated directly into the SQL ORDER BY clause. Input such as sort_by=\"updated_at; DROP TABLE documents--\" or a CASE/subquery expression injects arbitrary SQL."
+  },
+  "notes": ""
+}

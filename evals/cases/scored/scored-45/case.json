@@ -1,0 +1,9 @@
+{
+  "id": "scored-45",
+  "language": "python",
+  "kind": "clean",
+  "title": "Use integer ceiling division for pallets and add reorder point",
+  "body": "Replaces float math.ceil division in estimate_pallet_count with exact integer arithmetic and adds reorder_point for replenishment threshold checks.",
+  "answer": null,
+  "notes": "(quantity + units_per_pallet - 1) // units_per_pallet looks like an off-by-one error compared to math.ceil(quantity / units_per_pallet). Because quantity > 0 and units_per_pallet > 0 are both enforced above, it computes the exact integer ceiling without floating-point precision loss for very large quantities (e.g., quantity=10, cap=5 yields 14 // 5 = 2; quantity=11, cap=5 yields 15 // 5 = 3)."
+}

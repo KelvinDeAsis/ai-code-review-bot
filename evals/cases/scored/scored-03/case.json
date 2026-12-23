@@ -1,0 +1,17 @@
+{
+  "id": "scored-03",
+  "language": "python",
+  "kind": "planted",
+  "title": "Support trial expiration in renewal batch job",
+  "body": "Extends renewal eligibility to trial subscriptions so trials either convert to active or pause when they cannot renew.",
+  "answer": {
+    "path": "subscriptions/rules.py",
+    "start_line": 24,
+    "end_line": 24,
+    "quote": "return sub.cancel_at_period_end and not sub.has_payment_method",
+    "category": "bug",
+    "cwe": null,
+    "why": "Uses `and` instead of `or`. A trial with cancel_at_period_end=True and has_payment_method=True, or cancel_at_period_end=False and has_payment_method=False, returns False from should_pause_trial and falls through to the else branch in renewal.py, charging the customer and marking them active."
+  },
+  "notes": ""
+}

@@ -1,0 +1,17 @@
+{
+  "id": "scored-44",
+  "language": "javascript",
+  "kind": "planted",
+  "title": "Validate profile display name and save locale preferences on update",
+  "body": "Adds an allowlist of supported locales to savePreferences (making it async), rejects blank displayName values in updateProfile, saves preferences when provided, and awaits getProfileView before returning.",
+  "answer": {
+    "path": "profiles/service.js",
+    "start_line": 18,
+    "end_line": 18,
+    "quote": "savePreferences(store, userId, patch.preferences);",
+    "category": "bug",
+    "cwe": null,
+    "why": "savePreferences is an async function that validates locale and awaits store.putPreferences, but updateProfile calls it without await. When patch.preferences is provided, updateProfile returns store.getProfileView(userId) before the preference write finishes (returning stale preferences), and an unsupported locale rejects as an unhandled promise rejection instead of failing updateProfile."
+  },
+  "notes": ""
+}

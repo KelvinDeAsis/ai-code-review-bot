@@ -1,0 +1,17 @@
+{
+  "id": "scored-18",
+  "language": "typescript",
+  "kind": "planted",
+  "title": "Use millisecond timestamps for room holds",
+  "body": "Switches hold expiry timestamps from whole seconds to milliseconds for higher precision and updates extendHold to accept extraSeconds instead of extraMinutes.",
+  "answer": {
+    "path": "bookings/service.ts",
+    "start_line": 27,
+    "end_line": 27,
+    "quote": "expiresAt: hold.expiresAt + extraSeconds,",
+    "category": "bug",
+    "cwe": null,
+    "why": "After migrating holds.ts to millisecond timestamps, extendHold adds extraSeconds directly to hold.expiresAt without multiplying by 1000. Calling extendHold(id, 300) extends the hold by 300 milliseconds instead of 5 minutes."
+  },
+  "notes": ""
+}

@@ -1,0 +1,17 @@
+{
+  "id": "scored-14",
+  "language": "typescript",
+  "kind": "planted",
+  "title": "Add retention summary helper and extract cutoff calculation",
+  "body": "Adds summarizeExpired to report keys and total reclaimable bytes, sharing computeCutoffEpoch with selectExpiredFiles.",
+  "answer": {
+    "path": "storage/retention.ts",
+    "start_line": 18,
+    "end_line": 18,
+    "quote": "return Math.floor(nowMs / 1000) - maxAgeDays * SECONDS_PER_DAY;",
+    "category": "bug",
+    "cwe": null,
+    "why": "computeCutoffEpoch returns a Unix timestamp in seconds, but selectExpiredFiles compares entry.lastModifiedMs (milliseconds) against it. For a file from 2020 (1_577_836_800_000 ms) evaluated in 2026 (~1_760_000_000 s), entry.lastModifiedMs < cutoff is always false, so no file is ever expired or reclaimed."
+  },
+  "notes": ""
+}

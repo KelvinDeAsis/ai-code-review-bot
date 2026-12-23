@@ -1,0 +1,17 @@
+{
+  "id": "scored-16",
+  "language": "python",
+  "kind": "planted",
+  "title": "Preserve nested folders when extracting import archives",
+  "body": "Updates the ZIP import extractor to preserve subdirectory structure instead of flattening paths with basename, skips symlinks, adds a total extracted byte limit, and validates resolved member paths stay inside the staging directory.",
+  "answer": {
+    "path": "imports/paths.py",
+    "start_line": 24,
+    "end_line": 24,
+    "quote": "if not candidate.startswith(root):",
+    "category": "security",
+    "cwe": "CWE-22",
+    "why": "startswith(root) lacks a trailing path separator (or os.path.commonpath check). If staging_dir is '/var/data/imports' and an archive entry is '../imports_override/users.csv', candidate resolves to '/var/data/imports_override/users.csv', which passes startswith('/var/data/imports') and writes outside the staging directory."
+  },
+  "notes": ""
+}

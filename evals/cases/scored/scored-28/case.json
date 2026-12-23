@@ -1,0 +1,17 @@
+{
+  "id": "scored-28",
+  "language": "python",
+  "kind": "planted",
+  "title": "Allow HTTP webhook targets and reject embedded credentials",
+  "body": "Expands ALLOWED_SCHEMES to support http destinations for staging callbacks, rejects URLs containing userinfo credentials, blocks 0.0.0.0, and adds validate_webhook_urls for bulk registration.",
+  "answer": {
+    "path": "webhooks/validator.py",
+    "start_line": 23,
+    "end_line": 23,
+    "quote": "return host in BLOCKED_HOSTS",
+    "category": "security",
+    "cwe": "CWE-918",
+    "why": "_is_blocked_host relies only on exact string membership in {'localhost', '127.0.0.1', '0.0.0.0'} and never checks IP ranges via ipaddress (or DNS resolution). Targets such as 'http://169.254.169.254/latest/meta-data/', 'http://[::1]/', 'http://127.0.0.2/', or 'http://10.0.0.1/' bypass the check and enable SSRF."
+  },
+  "notes": ""
+}

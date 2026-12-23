@@ -1,0 +1,17 @@
+{
+  "id": "scored-23",
+  "language": "javascript",
+  "kind": "planted",
+  "title": "Allow general relative redirects after messaging login",
+  "body": "Expands post-login redirect validation to allow any relative app path instead of only /messages/ links, strips control characters and backslashes, and adds buildLoginRedirectUrl.",
+  "answer": {
+    "path": "messaging/redirects.js",
+    "start_line": 16,
+    "end_line": 16,
+    "quote": "return value.startsWith(\"/\") && !value.includes(\"\\\\\");",
+    "category": "security",
+    "cwe": "CWE-601",
+    "why": "isSafeRelativePath accepts protocol-relative URLs starting with '//'. Passing nextUrl='//attacker.example/login' passes both checks and redirects the user to an external phishing site after authentication."
+  },
+  "notes": ""
+}

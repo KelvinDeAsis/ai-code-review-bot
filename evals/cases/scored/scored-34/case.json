@@ -1,0 +1,17 @@
+{
+  "id": "scored-34",
+  "language": "typescript",
+  "kind": "planted",
+  "title": "Add timezone validation and weekly series expansion",
+  "body": "Validates the IANA time zone before generating recurring appointments, switches hour12:false to hourCycle:'h23' for consistent midnight formatting, uses millisecond stepping in expandDailySeries, and adds expandWeeklySeries.",
+  "answer": {
+    "path": "scheduling/recurrence.ts",
+    "start_line": 24,
+    "end_line": 24,
+    "quote": "const next = new Date(startMs + i * stepMs);",
+    "category": "bug",
+    "cwe": null,
+    "why": "Adds a fixed multiple of 86,400,000 ms (24 UTC hours) instead of advancing calendar days in config.timeZone. Across a DST transition (e.g. America/New_York spring-forward on 2026-03-08), a daily or weekly 09:00 appointment silently shifts to 10:00 local time (or 08:00 on fall-back)."
+  },
+  "notes": ""
+}

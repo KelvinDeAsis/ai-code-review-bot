@@ -1,0 +1,17 @@
+{
+  "id": "scored-12",
+  "language": "python",
+  "kind": "planted",
+  "title": "Wrap dunning retries in a reusable DunningRunner class",
+  "body": "Refactors run_dunning_batch into DunningRunner so workers can share a configured charger and max_attempts across tenant runs.",
+  "answer": {
+    "path": "billing/dunning.py",
+    "start_line": 24,
+    "end_line": 24,
+    "quote": "self._failed_ids: list[str] = []",
+    "category": "bug",
+    "cwe": null,
+    "why": "self._failed_ids is stored on the runner instance and never cleared between run_for_tenant calls. If tenant_a has a failure for 'inv_1' and tenant_b runs next with zero failures, tenant_b's returned report still contains failed=['inv_1']."
+  },
+  "notes": ""
+}

@@ -1,0 +1,9 @@
+{
+  "id": "scored-38",
+  "language": "typescript",
+  "kind": "clean",
+  "title": "Include raw per-stage event counts in funnel report",
+  "body": "Updates computeFunnel to return both stage summaries and raw event counts by stage, guarding duplicate stage names when initializing session sets.",
+  "answer": null,
+  "notes": "Object.create(null) looks unusual in TypeScript and could be flagged as losing Object.prototype methods or causing type mismatches, and checking !seenByStage.has(stage) looks redundant. Using Object.create(null) is intentional and safe because event.stage comes from arbitrary event data that could contain keys like '__proto__' or 'constructor', where a plain {} would collide with prototype properties. Guarding seenByStage.has(stage) prevents resetting an existing Set if the caller passes duplicate stage names."
+}

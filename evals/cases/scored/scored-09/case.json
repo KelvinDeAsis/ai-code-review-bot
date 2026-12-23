@@ -1,0 +1,17 @@
+{
+  "id": "scored-09",
+  "language": "python",
+  "kind": "planted",
+  "title": "Allow signature verifier to read secret from environment",
+  "body": "Loads WEBHOOK_SIGNING_SECRET automatically when no secret argument is passed and avoids raising when the environment variable is blank.",
+  "answer": {
+    "path": "auth/verify.py",
+    "start_line": 21,
+    "end_line": 22,
+    "quote": "if not signing_secret:",
+    "category": "security",
+    "cwe": "CWE-287",
+    "why": "Fails open when WEBHOOK_SIGNING_SECRET is missing or empty (get_signing_secret now returns ''). Any unauthenticated request with a missing or forged signature returns True and is accepted as verified."
+  },
+  "notes": ""
+}
