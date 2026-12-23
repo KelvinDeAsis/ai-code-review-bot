@@ -1,5 +1,5 @@
 import pytest
-from fakes import PATCH, FakeModel, finding, pull_request
+from fakes import PATCH, FakeModel, finding, pull_request, verdicts_text
 
 from reviewbot.model import ModelError
 from reviewbot.review import ChangedFile, review
@@ -9,14 +9,14 @@ def test_completed_review_returns_findings_and_usage():
     result = review(pull_request(), FakeModel(finding()))
     assert result.completed
     assert [f.line for f in result.findings] == [3]
-    assert (result.input_tokens, result.output_tokens, result.thinking_tokens) == (100, 20, 30)
+    assert (result.input_tokens, result.output_tokens, result.thinking_tokens) == (110, 22, 33)
 
 
 def test_findings_off_the_diff_are_dropped_and_counted():
     model = FakeModel(finding(), finding(line=99), finding(path="other.py"))
     result = review(pull_request(), model)
     assert len(result.findings) == 1
-    assert result.dropped == 2
+    assert result.off_diff == 2
 
 
 def test_only_supported_extensions_reach_the_model():
@@ -88,7 +88,7 @@ def test_invalid_output_is_not_finished(text):
 
 
 @pytest.mark.parametrize(
-    "changes", [{"category": "style"}, {"severity": "critical"}, {"line": "3"}, {"failure": ""}]
+    "changes", [{"category": "style"}, {"severity": "critical"}, {"line": "3"}, {"title": ""}]
 )
 def test_invalid_field_values_are_not_finished(changes):
     assert not review(pull_request(), FakeModel(finding(**changes))).completed
@@ -128,3 +128,99 @@ def test_the_file_limit_makes_a_review_partial():
     pr = pull_request()
     pr.file_limit_reached = True
     assert review(pr, FakeModel()).partial
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [{"failure": ""}, {"failure": " \n "}, {"evidence": ""}, {"evidence": "made_up()"}],
+)
+def test_unsupported_findings_are_dropped_and_not_checked(changes):
+    model = FakeModel(finding(**changes))
+    result = review(pull_request(), model)
+    assert result.completed and result.findings == []
+    assert (result.no_evidence, result.off_diff) == (1, 0)
+    assert model.checks == []
+    assert (result.input_tokens, result.output_tokens) == (100, 20)
+
+
+def test_evidence_must_come_from_the_findings_own_file():
+    other = ChangedFile("b.py", "@@ -0,0 +1 @@\n+only_in_b()")
+    model = FakeModel(finding(evidence="only_in_b()"))
+    result = review(pull_request(ChangedFile("app.py", PATCH), other), model)
+    assert result.no_evidence == 1
+
+
+def test_evidence_from_the_full_file_counts():
+    content = "def mean(values):\n    total = sum(values)\n    return total / len(values)\nN = 1\n"
+    file = ChangedFile("app.py", PATCH, content=content)
+    assert review(pull_request(file), FakeModel(finding(evidence="N = 1"))).findings
+
+
+def test_no_findings_means_no_second_call():
+    model = FakeModel()
+    review(pull_request(), model)
+    assert model.checks == []
+
+
+def test_only_files_with_findings_are_checked():
+    files = [ChangedFile(name, PATCH) for name in ("app.py", "b.py", "c.py")]
+    model = FakeModel(finding(path="c.py"), finding())
+    review(pull_request(*files), model)
+    [(pr, findings)] = model.checks
+    assert [f.path for f in pr.files] == ["app.py", "c.py"]
+    assert [f.path for f in findings] == ["c.py", "app.py"]
+    assert pr.files[0] == model.requests[0].files[0]  # sent exactly as in the first call
+
+
+def test_kept_findings_stay_in_order_and_rejected_ones_keep_their_reason():
+    titles = ["one", "two", "three", "four"]
+    model = FakeModel(
+        *[finding(title=t) for t in titles],
+        check_text=verdicts_text("keep", "drop", "keep", "drop", ids=(3, 2, 1, 4)),
+    )
+    result = review(pull_request(), model)
+    assert [f.title for f in result.findings] == ["one", "three"]
+    assert [f.title for f in result.before_check] == titles
+    assert [(f.title, reason) for f, reason in result.rejected] == [
+        ("two", "SECRET-REASON-2"),
+        ("four", "SECRET-REASON-4"),
+    ]
+
+
+BROKEN_CHECKS = {
+    "api error": {"check_error": ModelError("the daily limit is used up")},
+    "cut off": {"check_status": "incomplete"},
+    "failed": {"check_status": "failed"},
+    "empty": {"check_text": " "},
+    "not json": {"check_text": "keep them"},
+    "extra field": {"check_text": '{"verdicts": [], "note": 1}'},
+    "bad verdict": {"check_text": verdicts_text("maybe", "keep")},
+    "string id": {
+        "check_text": '{"verdicts": [{"id": "1", "verdict": "keep", "reason": ""}, '
+        '{"id": 2, "verdict": "keep", "reason": ""}]}'
+    },
+    "missing id": {"check_text": verdicts_text("keep")},
+    "repeated id": {"check_text": verdicts_text("keep", "drop", "keep", ids=(1, 1, 2))},
+    "unknown id": {"check_text": verdicts_text("keep", "keep", "keep")},
+    "id zero": {"check_text": verdicts_text("keep", "keep", ids=(0, 1))},
+}
+
+
+@pytest.mark.parametrize("broken", BROKEN_CHECKS.values(), ids=BROKEN_CHECKS)
+def test_a_failed_check_posts_nothing(broken):
+    result = review(pull_request(), FakeModel(finding(), finding(line=2, evidence="sum"), **broken))
+    assert not result.completed
+    assert result.findings == [] and result.rejected == []
+    assert len(result.before_check) == 2
+    assert result.reason.startswith(
+        "2 possible problems were found but could not be double-checked"
+    )
+    assert result.input_tokens == (100 if "check_error" in broken else 110)
+
+
+def test_one_unchecked_finding_is_worded_in_the_singular():
+    result = review(pull_request(), FakeModel(finding(), check_status="incomplete"))
+    assert result.reason == (
+        "1 possible problem was found but could not be double-checked: "
+        "the reply was cut off at the output limit"
+    )

@@ -3,7 +3,7 @@
 import json
 from typing import Any
 
-from reviewbot.model import ModelReply
+from reviewbot.model import Finding, ModelReply
 from reviewbot.review import ChangedFile, PullRequest
 
 PATCH = (
@@ -36,11 +36,20 @@ class FakeModel:
         status: str = "completed",
         text: str | None = None,
         error: Exception | None = None,
+        verdicts: tuple[str, ...] | None = None,  # default: keep every finding
+        check_text: str | None = None,
+        check_status: str = "completed",
+        check_error: Exception | None = None,
     ) -> None:
         self.text = json.dumps({"findings": list(findings)}) if text is None else text
         self.status = status
         self.error = error
         self.requests: list[PullRequest] = []
+        self.verdicts = verdicts
+        self.check_text = check_text
+        self.check_status = check_status
+        self.check_error = check_error
+        self.checks: list[tuple[PullRequest, list[Finding]]] = []
 
     def count_tokens(self, text: str) -> int:
         return len(text) // 4
@@ -52,3 +61,27 @@ class FakeModel:
         return ModelReply(
             self.status, self.text, input_tokens=100, output_tokens=20, thinking_tokens=30
         )
+
+    def check(self, pr: PullRequest, findings: list[Finding]) -> ModelReply:
+        self.checks.append((pr, findings))
+        if self.check_error:
+            raise self.check_error
+        verdicts = self.verdicts or ("keep",) * len(findings)
+        text = self.check_text
+        if text is None:
+            text = verdicts_text(*verdicts)
+        return ModelReply(
+            self.check_status, text, input_tokens=10, output_tokens=2, thinking_tokens=3
+        )
+
+
+def verdicts_text(*verdicts: str, ids: tuple[int, ...] | None = None) -> str:
+    ids = ids or tuple(range(1, len(verdicts) + 1))
+    return json.dumps(
+        {
+            "verdicts": [
+                {"id": i, "verdict": v, "reason": f"SECRET-REASON-{i}"}
+                for i, v in zip(ids, verdicts, strict=True)
+            ]
+        }
+    )

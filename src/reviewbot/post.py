@@ -20,10 +20,18 @@ def clean(text: str, limit: int) -> str:
     if len(text) > limit:
         text = text[:limit] + "..."
     text = re.sub(r"([\\`*_\[\]|~$])", r"\\\1", text)
-    # A zero-width space stops @mentions, #123 and GH-1 references and bare-URL autolinks.
+    # GitHub links or renders all of these, some even when escaped. A zero-width space stops it.
+    # Most of them work in the middle of a word too, so only the hash rule looks for its edges.
     text = re.sub(r"([@#])", rf"\1{ZERO_WIDTH_SPACE}", text)
-    text = re.sub(r"(?i)\b(gh)-", rf"\1{ZERO_WIDTH_SPACE}-", text)
-    text = re.sub(r"(?i)\b(www)\\?\.", rf"\1{ZERO_WIDTH_SPACE}.", text)
+    text = re.sub(r"(?i)(gh(?=-\d)|ghsa|cve)-", rf"\1{ZERO_WIDTH_SPACE}-", text)
+    text = re.sub(r"(?i)(issues|pull|discussions)/(?=\d)", rf"\1{ZERO_WIDTH_SPACE}/", text)
+    text = re.sub(  # a commit hash
+        r"(?i)(?<![a-z0-9])([0-9a-f])(?=[0-9a-f]{6,39}(?![a-z0-9]))",
+        rf"\1{ZERO_WIDTH_SPACE}",
+        text,
+    )
+    text = text.replace(r"\$", rf"{ZERO_WIDTH_SPACE}\$")  # math
+    text = re.sub(r"(?i)(www)\.", rf"\1{ZERO_WIDTH_SPACE}.", text)
     text = text.replace("://", f":{ZERO_WIDTH_SPACE}//")
     return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
@@ -72,7 +80,19 @@ def _outcome(result: ReviewResult) -> str:
         return partial
     if not result.reviewed:
         return "No supported files to review."
-    return "No findings could be posted." if result.dropped else "No problems found."
+    # "No problems" is only true if the second check, not the gate, removed every finding.
+    lost = result.off_diff or result.no_evidence
+    return "No findings could be posted." if lost else "No problems found."
+
+
+def _dropped(result: ReviewResult) -> str:
+    counts = [
+        (result.off_diff, "not on a changed line"),
+        (result.no_evidence, "without matching code"),
+        (len(result.rejected), "by the second check"),
+    ]
+    parts = ", ".join(f"{count} {why}" for count, why in counts if count)
+    return f"Dropped: {parts}." if parts else ""
 
 
 def _listed(heading: str, items: list[str]) -> str:
@@ -106,13 +126,13 @@ def _report(
         parts.append(f"Also not reviewed: {result.other_files} files of other types.")
     if result.file_limit:
         parts.append("GitHub lists at most 3,000 files, so the rest were not reviewed.")
-    if result.dropped:
-        parts.append(f"{result.dropped} findings dropped because they were not on a diff line.")
+    if dropped := _dropped(result):
+        parts.append(dropped)
     details = []
     if model:
         details.append(f"Model: {clean(model, TITLE_LIMIT)}")
     if commit:
-        details.append(f"Commit: {clean(commit[:7], TITLE_LIMIT)}")
+        details.append(f"Commit: {commit[:7]}")
     if result.input_tokens:
         details.append(
             f"Tokens: {result.input_tokens} in, {result.output_tokens} out, "
