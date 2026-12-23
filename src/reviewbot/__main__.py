@@ -13,14 +13,23 @@ from typing import Any
 import httpx
 
 from reviewbot import filters
-from reviewbot.github import MAX_FILES, GitHubClient
+from reviewbot.diff import shared_changes
+from reviewbot.github import MAX_COMPARED_FILES, MAX_FILES, GitHubClient
 from reviewbot.model import GeminiModel
-from reviewbot.post import MARKER, build_payload, render_comment, render_summary
+from reviewbot.post import (
+    MARKER,
+    build_payload,
+    last_reviewed,
+    read_finding,
+    render_comment,
+    render_summary,
+)
 from reviewbot.review import (
     ChangedFile,
     ModelClient,
     PullRequest,
     ReviewResult,
+    has_nothing_to_review,
     is_supported,
     review,
 )
@@ -63,17 +72,62 @@ def skip_reason(
     return None
 
 
-def _pull_request(github: GitHubClient, number: int, pull: Mapping[str, Any]) -> PullRequest:
+def _pull_request(
+    github: GitHubClient, number: int, pull: Mapping[str, Any], last: str
+) -> PullRequest:
+    """Read the pull request, or only what changed after `last` when that can be told."""
+    head = pull["head"]["sha"]
     listed = github.list_files(number)
-    files = [
-        ChangedFile(f["filename"], f.get("patch"), f["status"], f.get("changes", 0)) for f in listed
+    files = [_changed_file(f) for f in listed]
+    newer = _changed_since(github, last, head) if last else None
+    if newer is not None:
+        files = [new for f in files if f.path in newer and (new := _only_new(f, newer[f.path]))]
+    comments = [
+        read_finding(c["path"], c.get("body") or "")
+        for c in github.list_review_comments(number)
+        if _is_own(c)
     ]
     return PullRequest(
         title=pull["title"],
         body=pull["body"] or "",
-        files=_with_contents(github, pull["head"]["sha"], files),
+        files=_with_contents(github, head, files),
         file_limit_reached=len(listed) >= MAX_FILES and pull.get("changed_files") != len(listed),
+        since=last if newer is not None else "",
+        earlier=[c for c in comments if c],
     )
+
+
+def _changed_file(listed: Mapping[str, Any]) -> ChangedFile:
+    return ChangedFile(
+        listed["filename"], listed.get("patch"), listed["status"], listed.get("changes", 0)
+    )
+
+
+def _changed_since(github: GitHubClient, last: str, head: str) -> dict[str, ChangedFile] | None:
+    """The files changed after `last`, by path, or None when everything must be reviewed."""
+    try:
+        comparison = github.compare(last, head)
+    except httpx.HTTPError:
+        return None  # after a force push GitHub may no longer have the commit
+    listed = comparison.get("files")
+    is_ancestor = comparison["merge_base_commit"]["sha"] == last
+    if listed is None or len(listed) >= MAX_COMPARED_FILES or not is_ancestor:
+        return None
+    return {f["filename"]: _changed_file(f) for f in listed}
+
+
+def _only_new(file: ChangedFile, newer: ChangedFile) -> ChangedFile | None:
+    """The file with only its new changes, or None if it has none.
+
+    `file` holds everything the pull request changes in it, `newer` what the last commits changed.
+    """
+    if not is_supported(file):
+        return file  # only counted
+    if newer.patch and file.patch:
+        patch = shared_changes(newer.patch, file.patch)
+        return replace(file, patch=patch) if patch else None
+    # GitHub left a diff out: review all of the file's changes, unless there is nothing new.
+    return None if has_nothing_to_review(newer) else file
 
 
 def _with_contents(github: GitHubClient, sha: str, files: list[ChangedFile]) -> list[ChangedFile]:
@@ -104,19 +158,19 @@ def _with_contents(github: GitHubClient, sha: str, files: list[ChangedFile]) -> 
     return [complete(f) for f in files]
 
 
-def _publish_status(github: GitHubClient, number: int, body: str) -> None:
-    """Update the bot's one comment on the pull request, or create it."""
+def _is_own(comment: Mapping[str, Any]) -> bool:
+    """Whether this bot wrote it: anyone can copy the marker or the format into a comment."""
+    user = comment.get("user") or {}
+    return user.get("login") == "github-actions[bot]" and user.get("type") == "Bot"
+
+
+def _find_status(github: GitHubClient, number: int) -> tuple[int | None, str]:
+    """The ID of the bot's one status comment, if any, and the last fully reviewed commit."""
     for comment in github.list_comments(number):
-        user = comment.get("user") or {}
-        # Only our own: anyone can copy the marker into a comment.
-        if (
-            user.get("login") == "github-actions[bot]"
-            and user.get("type") == "Bot"
-            and (comment.get("body") or "").startswith(MARKER)
-        ):
-            github.update_comment(comment["id"], body)
-            return
-    github.create_comment(number, body)
+        body = comment.get("body") or ""
+        if _is_own(comment) and body.startswith(MARKER):
+            return comment["id"], last_reviewed(body)
+    return None, ""
 
 
 def run(
@@ -135,7 +189,7 @@ def run(
         env.get("REVIEWBOT_ALLOW_PRIVATE_REPOS", ""),
     )
     if reason:
-        return Outcome(f"## AI code review\n\nSkipped: {reason}\n", skipped=reason)
+        return _skipped(reason)
 
     number = event["pull_request"]["number"]
     model = env["REVIEWBOT_MODEL"]
@@ -150,12 +204,24 @@ def run(
         # Read the head SHA now, next to the file list, so comments match the diff reviewed.
         pull = github.get_pull(number)
         commit = pull["head"]["sha"]
-        result = review(_pull_request(github, number, pull), make_model(api_key, model))
+        _, last = _find_status(github, number)
+        if last == commit:
+            return _skipped(
+                "this commit was already fully reviewed. "
+                "To review it again, delete the bot's status comment and run this job again."
+            )
+        result = review(_pull_request(github, number, pull, last), make_model(api_key, model))
     except httpx.HTTPError as error:
-        reason = f"could not read the pull request from GitHub ({_describe(error)})"
-        result = ReviewResult(completed=False, reason=reason)
+        result = _unreadable(error)
     except Exception as error:
         result = _internal_error(error)
+
+    if commit:
+        try:
+            if github.get_pull(number)["head"]["sha"] != commit:
+                return _skipped("a newer commit was pushed during the review. Nothing was posted.")
+        except httpx.HTTPError as error:
+            result = _unreadable(error)
 
     note, rejected = "", False
     if result.findings:
@@ -167,10 +233,27 @@ def run(
 
     summary = render_summary(result, model, commit, note, rejected)
     try:
-        _publish_status(github, number, render_comment(result, model, commit, note, rejected))
+        # A review that is not complete keeps the old commit, so the next one covers its changes.
+        comment_id, last = _find_status(github, number)
+        if result.completed and not result.partial and not rejected:
+            last = commit
+        body = render_comment(result, model, commit, note, rejected, reviewed=last)
+        if comment_id is None:
+            github.create_comment(number, body)
+        else:
+            github.update_comment(comment_id, body)
     except httpx.HTTPError as error:
         summary += f"\nThe status comment could not be written ({_describe(error)}).\n"
     return Outcome(summary, finished=result.completed)
+
+
+def _skipped(reason: str) -> Outcome:
+    return Outcome(f"## AI code review\n\nSkipped: {reason}\n", skipped=reason)
+
+
+def _unreadable(error: httpx.HTTPError) -> ReviewResult:
+    reason = f"could not read the pull request from GitHub ({_describe(error)})"
+    return ReviewResult(completed=False, reason=reason)
 
 
 def _internal_error(error: Exception) -> ReviewResult:

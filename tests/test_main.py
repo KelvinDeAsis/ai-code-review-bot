@@ -6,11 +6,14 @@ import pytest
 from fakes import PATCH, FakeModel, finding
 
 from reviewbot.__main__ import MAX_CONTENT_FILES, main, skip_reason
+from reviewbot.diff import parse_patch
 from reviewbot.model import GeminiModel
-from reviewbot.post import MARKER
+from reviewbot.post import MARKER, last_reviewed
 
 KEY = "AIza-secret-key"
 TOKEN = "ghs_secret_token"
+HEAD = "abc123def456" + "0" * 28
+LAST = "1a2b3c4d5e6f" + "0" * 28
 
 
 def event(**changes):
@@ -108,6 +111,9 @@ class Run:
         self.changed_files = None
         self.comments: list[dict] = []
         self.comment_status = 201
+        self.review_comments: list[dict] = []
+        self.comparison = None  # None: GitHub does not know the commit
+        self.heads = [HEAD]  # the head at each read of the pull request; the last one stays
         self.written: list[tuple[str, str, str]] = []  # method, path, body
         for name, value in github.items():
             setattr(self, name, value)
@@ -138,10 +144,16 @@ class Run:
     def handle(self, request):
         self.requests.append(request)
         path = request.url.path.removeprefix("/repos/o/r")
+        if "/compare/" in path:
+            if isinstance(self.comparison, httpx.Response):
+                return self.comparison
+            found = self.comparison is not None
+            return httpx.Response(200 if found else 404, json=self.comparison or {})
         if "/comments" in path:
             if request.method == "GET":
                 page = int(request.url.params["page"])
-                return httpx.Response(200, json=self.comments[(page - 1) * 100 : page * 100])
+                items = self.review_comments if path.startswith("/pulls/") else self.comments
+                return httpx.Response(200, json=items[(page - 1) * 100 : page * 100])
             body = json.loads(request.content)["body"]
             self.written.append((request.method, path, body))
             return httpx.Response(self.comment_status, json={})
@@ -159,7 +171,10 @@ class Run:
         if path.endswith("/files"):
             page = int(request.url.params["page"])
             return httpx.Response(200, json=self.files[(page - 1) * 100 : page * 100])
-        pull = {"title": "Add mean", "body": None, "head": {"sha": "abc123def456"}}
+        head = self.heads.pop(0) if len(self.heads) > 1 else self.heads[0]
+        if isinstance(head, int):
+            return httpx.Response(head, json={})
+        pull = {"title": "Add mean", "body": None, "head": {"sha": head}}
         if self.changed_files is not None:
             pull["changed_files"] = self.changed_files
         return httpx.Response(200, json=pull)
@@ -179,7 +194,7 @@ def test_end_to_end_posts_one_review(tmp_path):
     assert run.code == 0
     assert run.built == [(KEY, "gemini-test")]
     [payload] = run.posted
-    assert payload["commit_id"] == "abc123def456"
+    assert payload["commit_id"] == HEAD
     assert payload["event"] == "COMMENT"
     assert [(c["path"], c["line"], c["side"]) for c in payload["comments"]] == [
         ("app.py", 3, "RIGHT")
@@ -390,7 +405,7 @@ def test_rejected_review_puts_findings_in_the_status_comment(tmp_path):
 def test_the_model_gets_file_content_for_context(tmp_path):
     run = Run(tmp_path)
     assert run.sent[0].content == SOURCE
-    assert run.fetched("trees") == ["abc123def456"] and run.fetched("blobs") == ["b1"]
+    assert run.fetched("trees") == [HEAD] and run.fetched("blobs") == ["b1"]
 
 
 def patched(name, **changes):
@@ -462,3 +477,256 @@ def test_end_to_end_with_context_and_counting(tmp_path):
     patch = "@@ -3 +3 @@\n-    return total\n+    return total / len(values)"
     run = Run(tmp_path, make=gemini(google), files=[patched("app.py", patch=patch)])
     assert "No problems found" in run.written[0][2]
+
+
+# A second push: the pull request already had lines 1 to 3 of app.py, and the push adds 4 to 6.
+TWO_PUSHES = PATCH.replace("+1,3", "+1,6") + (
+    "\n+\n+def first(values):\n+    return values[0] if values else values[1]"
+)
+SECOND_PUSH = "@@ -2,2 +2,5 @@\n" + "\n".join(
+    [" " + row[1:] for row in TWO_PUSHES.split("\n")[2:4]] + TWO_PUSHES.split("\n")[4:]
+)
+TWO_PUSHES_SOURCE = "\n".join(row[1:] for row in TWO_PUSHES.split("\n")[1:]) + "\n"
+NEW_BUG = finding(line=6, title="Wrong index", evidence="values[1]")
+
+
+def compared(*files, base=LAST):
+    return {"merge_base_commit": {"sha": base}, "files": list(files)}
+
+
+def reviewed_comment(sha=LAST, **changes):
+    return bot_comment(555, body=f"{MARKER}\n<!-- reviewed: {sha} -->\nold", **changes)
+
+
+def second_push(tmp_path, **changes):
+    options = {
+        "model": FakeModel(NEW_BUG),
+        "files": [patched("app.py", patch=TWO_PUSHES)],
+        "blobs": {"b1": TWO_PUSHES_SOURCE},
+        "comments": [reviewed_comment()],
+        "comparison": compared(patched("app.py", patch=SECOND_PUSH)),
+    }
+    return Run(tmp_path, **options | changes)
+
+
+def added_lines(file):
+    return [line.number for line in parse_patch(file.patch) if line.marker == "+"]
+
+
+def test_a_complete_review_stores_the_commit(tmp_path):
+    assert last_reviewed(Run(tmp_path).written[0][2]) == HEAD
+
+
+def test_a_second_push_reviews_only_the_new_lines(tmp_path):
+    (tmp_path / "1").mkdir()
+    (tmp_path / "2").mkdir()
+    first = Run(tmp_path / "1", heads=[LAST])
+    status = bot_comment(555, body=first.written[0][2])
+    old_bug, new_bug = finding(line=1, evidence="def mean(values):"), NEW_BUG
+    run = second_push(tmp_path / "2", comments=[status], model=FakeModel(old_bug, new_bug))
+    assert [r.url.path for r in run.requests if "/compare/" in r.url.path] == [
+        f"/repos/o/r/compare/{LAST}...{HEAD}"
+    ]
+    [file] = run.sent
+    assert added_lines(file) == [4, 5, 6]
+    assert file.content == TWO_PUSHES_SOURCE  # the functions around the change are still shown
+    assert [c["line"] for c in run.posted[0]["comments"]] == [6]  # line 1 is outside the push
+    [(method, _, body)] = run.written
+    assert method == "PATCH" and last_reviewed(body) == HEAD
+    assert "Possible problems found in the changes since `1a2b3c4`: 1." in body
+
+
+def test_a_clean_second_push_does_not_make_older_comments_look_resolved(tmp_path):
+    body = second_push(tmp_path, model=FakeModel()).written[0][2]
+    assert "No problems found in the changes since `1a2b3c4`." in body
+    assert "No problems found." not in body
+
+
+def test_files_that_did_not_change_since_are_left_out(tmp_path):
+    files = [patched("old.py"), patched("app.py", patch=TWO_PUSHES), patched("old.md")]
+    run = second_push(tmp_path, files=files)
+    assert [f.path for f in run.sent] == ["app.py"]
+    assert "old.py" not in run.written[0][2] and "other types" not in run.written[0][2]
+
+
+@pytest.mark.parametrize(
+    "files",
+    [
+        [patched("README.md")],
+        [],  # an empty commit
+        [patched("elsewhere.py")],  # merged from the base branch
+        [patched("app.py", patch="@@ -90,2 +90,3 @@\n a\n+b\n c")],  # the same, in this file
+        [patched("app.py", patch=None, status="renamed", changes=0)],
+    ],
+)
+def test_a_push_with_nothing_new_to_review_calls_no_model(tmp_path, files):
+    run = second_push(tmp_path, comparison=compared(*files))
+    assert run.model.requests == []
+    body = run.written[0][2]
+    assert "Nothing to review in the changes since `1a2b3c4`." in body
+    assert last_reviewed(body) == HEAD
+
+
+def test_a_file_whose_new_changes_github_left_out_is_reviewed_whole(tmp_path):
+    big = patched("app.py", patch=None, changes=9000)
+    run = second_push(tmp_path, comparison=compared(big))
+    assert added_lines(run.sent[0]) == [2, 3, 4, 5, 6]
+
+
+FULL_REVIEWS = {
+    "force push": {"comparison": compared(patched("app.py", patch=SECOND_PUSH), base="f" * 40)},
+    "commit is gone": {"comparison": None},
+    "comparison fails": {"comparison": httpx.Response(500, json={})},
+    "no file list": {"comparison": {"merge_base_commit": {"sha": LAST}}},
+    "300 files": {
+        "comparison": compared(
+            patched("app.py", patch=SECOND_PUSH), *[patched(f"{i}.md") for i in range(299)]
+        )
+    },
+    "no status comment": {"comments": []},
+    "no marker": {"comments": [bot_comment(555)]},
+    "someone else's marker": {"comments": [reviewed_comment(login="mallory", kind="User")]},
+    "someone else's marker for the head": {
+        "comments": [reviewed_comment(HEAD, login="mallory", kind="User")]
+    },
+    "another bot's marker": {"comments": [reviewed_comment(login="other[bot]")]},
+    "marker lower down": {
+        "comments": [bot_comment(555, body=f"{MARKER}\nold\n<!-- reviewed: {LAST} -->\n")]
+    },
+}
+
+
+@pytest.mark.parametrize("changes", FULL_REVIEWS.values(), ids=FULL_REVIEWS)
+def test_everything_is_reviewed_when_the_new_changes_cannot_be_told(tmp_path, changes):
+    run = second_push(tmp_path, **changes)
+    assert added_lines(run.sent[0]) == [2, 3, 4, 5, 6]
+    body = run.written[0][2]
+    assert "Possible problems found: 1." in body and "since" not in body
+    assert "Partly reviewed" not in body
+    assert last_reviewed(body) == HEAD
+
+
+def test_299_compared_files_are_all_there_are(tmp_path):
+    others = [patched(f"{i}.md") for i in range(298)]
+    run = second_push(tmp_path, comparison=compared(patched("app.py", patch=SECOND_PUSH), *others))
+    assert added_lines(run.sent[0]) == [4, 5, 6]
+
+
+def test_a_commit_that_was_fully_reviewed_is_skipped(tmp_path, capsys):
+    run = Run(tmp_path, comments=[reviewed_comment(HEAD)])
+    assert (run.code, run.posted, run.written, run.built) == (0, [], [], [])
+    assert "already fully reviewed" in run.summary
+    assert capsys.readouterr().out.startswith("::notice::Skipped: this commit was already")
+
+
+OVERLOADED = httpx.Response(500, json={"error": {"code": "api_error", "message": "m"}})
+NOT_COMPLETE = {
+    "api error": ({"make": gemini(lambda request: OVERLOADED)}, "did not finish"),
+    "cut off": ({"model": FakeModel(status="incomplete")}, "did not finish"),
+    "crash": ({"model": FakeModel(error=RuntimeError("x"))}, "did not finish"),
+    "partial": (
+        {
+            "files": [patched("app.py", patch=TWO_PUSHES), patched("big.py", patch=None)],
+            "comparison": compared(patched("app.py", patch=SECOND_PUSH), patched("big.py")),
+        },
+        "Partly reviewed",
+    ),
+    "rejected review": ({"status": 422}, "did not accept the review"),
+}
+
+
+@pytest.mark.parametrize(("changes", "expected"), NOT_COMPLETE.values(), ids=NOT_COMPLETE)
+def test_a_review_that_is_not_complete_keeps_the_old_commit(tmp_path, changes, expected):
+    run = second_push(tmp_path, **changes)
+    assert run.code == 0
+    [(method, path, body)] = run.written
+    assert (method, path) == ("PATCH", "/issues/comments/555")
+    assert expected in body and expected in run.summary
+    assert "No problems found" not in body
+    assert last_reviewed(body) == LAST
+
+
+@pytest.mark.parametrize(("changes", "expected"), NOT_COMPLETE.values(), ids=NOT_COMPLETE)
+def test_a_first_review_that_is_not_complete_stores_no_commit(tmp_path, changes, expected):
+    [(method, _, body)] = second_push(tmp_path, comments=[], **changes).written
+    assert method == "POST" and expected in body
+    assert last_reviewed(body) == "" and "<!-- reviewed" not in body
+
+
+def test_findings_of_a_rejected_review_come_back_on_the_next_run(tmp_path):
+    (tmp_path / "1").mkdir()
+    (tmp_path / "2").mkdir()
+    rejected = second_push(tmp_path / "1", status=422)
+    assert "Wrong index" in rejected.written[0][2]
+    status = bot_comment(555, body=rejected.written[0][2])
+    again = second_push(tmp_path / "2", comments=[status])
+    assert [c["line"] for c in again.posted[0]["comments"]] == [6]
+
+
+@pytest.mark.parametrize(
+    "model", [FakeModel(finding()), FakeModel(), FakeModel(status="incomplete")]
+)
+def test_a_moved_head_posts_nothing(tmp_path, capsys, model):
+    run = Run(tmp_path, model=model, heads=[HEAD, "f" * 40], comments=[reviewed_comment()])
+    assert (run.code, run.posted, run.written) == (0, [], [])
+    assert len(run.model.requests) == 1
+    assert "newer commit was pushed" in run.summary
+    assert "problems found" not in run.summary
+    assert "::warning::" not in capsys.readouterr().out
+
+
+def test_nothing_is_posted_when_the_head_cannot_be_read_again(tmp_path):
+    run = Run(tmp_path, heads=[HEAD, 502], comments=[reviewed_comment()])
+    assert run.posted == []
+    [(_, _, body)] = run.written
+    assert "did not finish" in body and "HTTP 502" in body
+    assert last_reviewed(body) == LAST
+
+
+def posted_comments(run, **changes):
+    """What GitHub lists after a run: the comments of its review."""
+    user = {"login": "github-actions[bot]", "type": "Bot"}
+    [payload] = run.posted
+    return [{"user": user} | c | changes for c in payload["comments"]]
+
+
+def after_a_force_push(tmp_path, model, **changes):
+    (tmp_path / "1").mkdir()
+    (tmp_path / "2").mkdir()
+    earlier = posted_comments(Run(tmp_path / "1"), **changes)
+    return Run(tmp_path / "2", model=model, review_comments=earlier)
+
+
+def test_a_repeated_finding_is_counted_and_not_posted(tmp_path):
+    model = FakeModel(finding(title="Same thing again"), verdicts=("duplicate",))
+    run = after_a_force_push(tmp_path, model)
+    [[text]] = run.model.repeats.values()
+    assert "Empty list crashes" in text
+    assert run.posted == []
+    body = run.written[0][2]
+    assert "No new problems found." in body
+    assert "Not repeated: 1 already in an earlier comment." in body
+    assert last_reviewed(body) == HEAD
+
+
+def test_a_different_bug_on_the_same_line_is_posted(tmp_path):
+    other = finding(title="Strings crash", failure='mean("ab") raises TypeError.')
+    run = after_a_force_push(tmp_path, FakeModel(other, finding(), verdicts=("keep", "duplicate")))
+    assert list(run.model.repeats) == [1, 2]
+    [comment] = run.posted[0]["comments"]
+    assert comment["line"] == 3 and "Strings crash" in comment["body"]
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"user": {"login": "mallory", "type": "User"}},
+        {"user": None},
+        {"body": None},
+        {"body": "**Medium bug: looks right** but is something else"},
+    ],
+)
+def test_other_comments_are_never_taken_for_repeats(tmp_path, changes):
+    run = after_a_force_push(tmp_path, FakeModel(finding(), verdicts=("duplicate",)), **changes)
+    assert not run.model.repeats
+    assert len(run.posted) == 1

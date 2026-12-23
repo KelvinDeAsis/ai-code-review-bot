@@ -94,3 +94,21 @@ def test_comments_are_paginated_created_and_updated():
         ("POST", "/repos/o/r/issues/5/comments", None),
         ("PATCH", "/repos/o/r/issues/comments/9", None),
     ]
+
+
+def test_compare_asks_for_one_commit_and_returns_the_files():
+    def handler(request):
+        assert request.url.path == "/repos/o/r/compare/aaa...bbb"
+        assert dict(request.url.params) == {"per_page": "1"}
+        return httpx.Response(200, json={"files": []})
+
+    assert client(handler).compare("aaa", "bbb") == {"files": []}
+
+
+def test_review_comments_are_paginated():
+    def handler(request):
+        assert request.url.path == "/repos/o/r/pulls/5/comments"
+        count = 100 if request.url.params["page"] == "1" else 1
+        return httpx.Response(200, json=[{"id": i} for i in range(count)])
+
+    assert len(client(handler).list_review_comments(5)) == 101

@@ -2,7 +2,7 @@ import pytest
 from fakes import PATCH, FakeModel, finding, pull_request, verdicts_text
 
 from reviewbot.model import ModelError
-from reviewbot.review import ChangedFile, review
+from reviewbot.review import MAX_REPEATS, ChangedFile, EarlierComment, review
 
 
 def test_completed_review_returns_findings_and_usage():
@@ -224,3 +224,72 @@ def test_one_unchecked_finding_is_worded_in_the_singular():
         "1 possible problem was found but could not be double-checked: "
         "the reply was cut off at the output limit"
     )
+
+
+def earlier(text="the earlier comment", **changes):
+    fields = {"path": "app.py", "category": "bug", "evidence": "return total / len(values)"}
+    return EarlierComment(**fields | changes, text=text)
+
+
+def with_earlier(*comments):
+    pr = pull_request()
+    pr.earlier = list(comments)
+    return pr
+
+
+@pytest.mark.parametrize(
+    "evidence",
+    [
+        "return total / len(values)",
+        "  return   total /\n len(values) ",
+        "total / len(values)",
+        "    total = sum(values)\n    return total / len(values)",
+        "3 +     return total / len(values)",
+    ],
+)
+def test_overlapping_quotes_are_possible_repeats(evidence):
+    model = FakeModel(finding(), verdicts=("duplicate",))
+    result = review(with_earlier(earlier(evidence=evidence)), model)
+    assert model.repeats == {1: ["the earlier comment"]}
+    assert result.completed and result.findings == [] and result.rejected == []
+    assert [f.title for f in result.duplicates] == ["Empty list crashes"]
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"path": "other.py"},
+        {"category": "security"},
+        {"evidence": "total = sum(values)"},
+        {"evidence": "):"},
+        {"evidence": ""},
+    ],
+)
+def test_only_marked_findings_can_be_dropped_as_duplicates(changes):
+    model = FakeModel(finding(), verdicts=("duplicate",))
+    result = review(with_earlier(earlier(**changes)), model)
+    assert not model.repeats
+    assert len(result.findings) == 1 and result.duplicates == []
+
+
+def test_the_verdict_decides_for_a_possible_repeat():
+    titles = ["kept", "dropped", "repeated"]
+    model = FakeModel(*[finding(title=t) for t in titles], verdicts=("keep", "drop", "duplicate"))
+    result = review(with_earlier(earlier()), model)
+    assert [f.title for f in result.findings] == ["kept"]
+    assert [f.title for f, _ in result.rejected] == ["dropped"]
+    assert [f.title for f in result.duplicates] == ["repeated"]
+
+
+def test_only_the_newest_earlier_comments_are_shown():
+    comments = [earlier(text=f"comment {i}") for i in range(MAX_REPEATS + 2)]
+    model = FakeModel(finding())
+    review(with_earlier(*comments), model)
+    assert model.repeats == {1: ["comment 4", "comment 3", "comment 2"]}
+
+
+def test_the_result_says_which_commit_it_starts_from():
+    pr = pull_request()
+    pr.since = "abc"
+    assert review(pr, FakeModel()).since == "abc"
+    assert review(pull_request(), FakeModel()).since == ""
