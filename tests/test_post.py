@@ -4,12 +4,21 @@ import pytest
 from fakes import finding
 
 from reviewbot.model import Finding
-from reviewbot.post import build_payload, clean, fenced, render_summary
+from reviewbot.post import (
+    MARKER,
+    build_payload,
+    clean,
+    fenced,
+    render_comment,
+    render_summary,
+)
 from reviewbot.review import ReviewResult
 
 
 def result(*findings, **changes):
-    return ReviewResult(findings=[Finding(**f) for f in findings], reviewed=1, **changes)
+    return ReviewResult(
+        findings=[Finding(**f) for f in findings], **{"reviewed": ["app.py"]} | changes
+    )
 
 
 def test_payload_shape():
@@ -69,7 +78,7 @@ def test_long_evidence_is_capped():
         (result(), "No problems found"),
         (ReviewResult(), "No supported files"),
         (result(dropped=2), "2 findings dropped"),
-        (result(unreviewed=["big.py"]), "big.py"),
+        (result(unreviewed=[("big.py", "no diff")]), "Partly reviewed"),
         (ReviewResult(completed=False, reason="it timed out"), "did not finish"),
     ],
 )
@@ -82,7 +91,9 @@ def test_summary_outcomes(review_result, expected):
     [
         ReviewResult(completed=False, reason="x"),
         ReviewResult(),
-        result(unreviewed=["big.py"]),
+        result(unreviewed=[("big.py", "no diff")]),
+        result(file_limit=True),
+        ReviewResult(unreviewed=[("big.py", "no diff")]),
         result(dropped=1),
     ],
 )
@@ -101,3 +112,49 @@ def test_summary_can_list_findings_and_cleans_them():
     )
     assert "GitHub rejected it." in text
     assert "app.py:3" in text and "@octocat" not in text
+
+
+def test_partial_review_with_findings_says_so():
+    text = render_summary(result(finding(), unreviewed=[("big.py", "too large")]))
+    assert "Possible problems found: 1" in text and "Partly reviewed" in text
+    assert "big.py: too large" in text
+
+
+def test_the_comment_has_the_marker_model_commit_and_files():
+    text = render_comment(
+        result(skipped=[("dist/a.js", "generated or vendored folder")], other_files=2),
+        model="gemini-test",
+        commit="0123456789abcdef",
+    )
+    assert text.startswith(MARKER)
+    assert "Model: gemini-test" in text and "Commit: 0123456" in text and "789abc" not in text
+    assert "Files reviewed: 1" in text and "- app.py" in text
+    assert "dist/a.js: generated or vendored folder" in text
+    assert "2 files of other types" in text
+
+
+def test_an_unfinished_review_does_not_claim_reviewed_files():
+    text = render_summary(ReviewResult(completed=False, reason="x", reviewed=["app.py"]))
+    assert "Files reviewed" not in text
+
+
+def test_long_file_lists_are_capped():
+    names = [f"f{i}.py" for i in range(30)]
+    text = render_summary(result(reviewed=names, unreviewed=[(n, "r") for n in names]))
+    assert "f19.py" in text and "f20.py" not in text
+    assert text.count("and 10 more") == 2
+
+
+def test_file_names_are_made_inert():
+    text = render_comment(
+        result(reviewed=["@octocat.py"], unreviewed=[("<img>.py", "r")]), model="m", commit="c"
+    )
+    assert "@octocat" not in text and "<img>" not in text
+
+
+def test_listed_findings_stay_below_the_comment_limit():
+    many = [finding(evidence="x" * 5000, failure="y" * 5000) for _ in range(100)]
+    text = render_comment(result(*many), model="m", commit="c", list_findings=True)
+    assert len(text) < 65_536
+    assert "more findings not shown" in text
+    assert text.count("```") % 2 == 0

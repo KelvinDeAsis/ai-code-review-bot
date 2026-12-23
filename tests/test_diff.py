@@ -37,3 +37,7 @@ def test_removed_lines_are_kept_without_a_number():
         (None, "-", "check_auth()"),
         (1, " ", "run()"),
     ]
+
+
+def test_an_empty_new_side_places_removed_lines_after_the_named_line():
+    assert parse_patch("@@ -3 +2,0 @@\n-x")[0].at == 3

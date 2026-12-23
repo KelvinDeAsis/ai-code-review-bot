@@ -42,6 +42,9 @@ class FakeModel:
         self.error = error
         self.requests: list[PullRequest] = []
 
+    def count_tokens(self, text: str) -> int:
+        return len(text) // 4
+
     def find(self, pr: PullRequest) -> ModelReply:
         self.requests.append(pr)
         if self.error:

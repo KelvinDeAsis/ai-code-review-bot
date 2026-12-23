@@ -121,28 +121,36 @@ def test_daily_quota_is_never_retried():
     assert (len(google.requests), google.waits) == (1, [])
 
 
-RETRYABLE = [(429, "rate_limit_exceeded"), (429, "too_many_requests"), (503, "unavailable")]
+SHORT_LIMITS = ["rate_limit_exceeded", "too_many_requests"]
 
 
-@pytest.mark.parametrize(("status", "code"), RETRYABLE)
-def test_retried_once_then_succeeds(status, code):
-    google = Google(failed(status, code), ok())
+@pytest.mark.parametrize("code", SHORT_LIMITS)
+def test_a_short_limit_is_retried_once(code):
+    google = Google(failed(429, code), ok())
     assert google.find().status == "completed"
     assert (len(google.requests), google.waits) == (2, [30])
 
+    google = Google(failed(429, code), failed(429, code), ok())
+    assert "per-minute limit" in google.error()
+    assert (len(google.requests), google.waits) == (2, [30])
 
-@pytest.mark.parametrize(
-    ("status", "code", "expected"),
-    [
-        (429, "rate_limit_exceeded", "per-minute limit"),
-        (429, "too_many_requests", "per-minute limit"),
-        (503, "unavailable", "HTTP 503"),
-    ],
-)
-def test_retried_only_once(status, code, expected):
-    google = Google(failed(status, code), failed(status, code), ok())
-    assert expected in google.error()
-    assert (len(google.requests), len(google.waits)) == (2, 1)
+
+def test_an_overloaded_model_is_retried_three_times():
+    busy = failed(503, "service_unavailable")
+    google = Google(busy, busy, busy, ok())
+    assert google.find().status == "completed"
+    assert google.waits == [15, 30, 60]
+
+    google = Google(busy, busy, busy, busy, ok())
+    assert "overloaded" in google.error()
+    assert (len(google.requests), google.waits) == (4, [15, 30, 60])
+
+
+def test_each_kind_of_retry_has_its_own_limit():
+    busy, limited = failed(503, "service_unavailable"), failed(429, "rate_limit_exceeded")
+    google = Google(busy, limited, busy, limited, ok())
+    assert "per-minute limit" in google.error()
+    assert google.waits == [15, 30, 30]
 
 
 @pytest.mark.parametrize(
@@ -236,3 +244,45 @@ def test_pr_content_cannot_forge_the_delimiter():
     # title, body and one file: the only real closing markers are ours
     assert first.count(f"\n<<<END {token}>>>") == 3
     assert '"a\\"\\n.py"' in first
+
+
+def test_count_tokens_request():
+    google = Google(httpx.Response(200, json={"totalTokens": 42}))
+    assert google.model.count_tokens("hello") == 42
+    [request] = google.requests
+    assert str(request.url) == (
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-test:countTokens"
+    )
+    assert request.headers["x-goog-api-key"] == KEY
+    assert json.loads(request.content) == {"contents": [{"parts": [{"text": "hello"}]}]}
+
+
+@pytest.mark.parametrize(
+    "response",
+    [
+        failed(429, "rate_limit_exceeded"),
+        httpx.Response(200, json={}),
+        httpx.Response(200, text="no"),
+        httpx.ReadTimeout("slow"),
+    ],
+)
+def test_count_tokens_failure_is_a_model_error(response):
+    google = Google(response)
+    with pytest.raises(ModelError):
+        google.model.count_tokens("hello")
+    assert (len(google.requests), google.waits) == (1, [])
+
+
+def test_count_tokens_never_sends_a_malformed_key():
+    google = Google(key="abc def")
+    with pytest.raises(ModelError):
+        google.model.count_tokens("hello")
+    assert google.requests == []
+
+
+def test_prompt_explains_context_lines_and_the_request_shows_them():
+    assert '"|"' in SYSTEM_PROMPT and "numbered line" in SYSTEM_PROMPT
+    file = ChangedFile(
+        "a.py", "@@ -2 +2 @@\n-    a = 0\n+    a = 1", content="def f():\n    a = 1\n"
+    )
+    assert "       | def f():" in sent(pull_request(file))["input"]
