@@ -30,3 +30,41 @@ Made-up pull requests used to measure the bot. Each case is a folder:
 - `category`: `bug` or `security`. Security cases name a CWE, such as `CWE-89`.
 
 `dev` is for tuning the bot. `scored` is frozen before tuning, and nobody who edits prompts reads it.
+
+## Scoring rules
+
+Fixed before any scored run.
+
+- **Caught:** a posted finding has the right file, a line within 3 of the answer, and the right
+  reason. Code checks the file and line. GPT-6.2 Sol checks the reason, without being told which
+  model wrote the finding.
+- **False alarm:** any posted finding on a clean case, or one elsewhere that the grader says is
+  not real. A different but real problem is neither caught nor a false alarm.
+- **Unfinished review:** a miss when the case has a problem. It is left out of the false alarm
+  rate, and the share of finished reviews is reported on its own.
+- **Main score:** for each case with a problem, the share of its runs that caught it, averaged over
+  cases. The 95% interval resamples cases, not runs.
+- **Model choice:** Gemini 3.5 Flash-Lite, if it catches at most 10 points fewer problems than
+  Gemini 3.8 Flash and raises at most 0.1 more false alarms per pull request. Otherwise 3.8 Flash.
+  If either finishes fewer than 95% of its reviews, neither is chosen.
+
+## Running it
+
+1. Add the repository secret `GEMINI_API_KEY`. Fill in `limits.json` from
+   [your account's limits](https://aistudio.google.com/rate-limit). While a daily limit is `null`,
+   only Google's own refusal stops the run. While a per-minute limit is `null`, the runner makes at
+   most 5 requests a minute.
+2. Start a round: `gh workflow run eval.yml -f split=dev`, or `split=scored`.
+3. If it stops at a daily limit, continue the next day (Pacific time) with
+   `-f resume=<run ID>`. A round refuses to continue if the bot or the cases have changed.
+4. Download the results into `evals/results`:
+   `gh run download <run ID> -n evaluation-results -D evals/results`
+5. Grade and report, on a PC with the Codex CLI signed in:
+   `uv run python -m evals.grade scored`, then `uv run python -m evals.report scored`
+
+`results/usage.json` counts the runner's requests per Pacific day. It does not see requests made
+elsewhere with the same Google project, such as by the bot in another repository.
+
+`uv run python -m evals.sheet cases <file>` writes 10 scored cases for a person to check, and
+`evals.sheet grades <file>` does the same for 10 grades. Whoever edits the prompts must not read
+either file.
