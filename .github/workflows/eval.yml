@@ -12,6 +12,9 @@ on:
       name:
         description: Name of the round (default - the split)
         default: ""
+      runs:
+        description: Reviews per case and model (default - 1 for dev, 3 for scored)
+        default: ""
       resume:
         description: Run ID to continue from, when an earlier run stopped at a limit
         default: ""
@@ -48,7 +51,8 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           SPLIT: ${{ inputs.split }}
           NAME: ${{ inputs.name || inputs.split }}
-        run: uv run --no-sync python -m evals.run "$SPLIT" --name "$NAME"
+          RUNS: ${{ inputs.runs }}
+        run: uv run --no-sync python -m evals.run "$SPLIT" --name "$NAME" ${RUNS:+--runs "$RUNS"}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
