@@ -1,0 +1,171 @@
+{
+  "grader": "gpt-6.2-sol",
+  "effort": "medium",
+  "grades": {
+    "00ea58f7a2fe5d6f": {
+      "case": "dev-13",
+      "verdict": "same_problem",
+      "reason": "Floor division truncates the fraction of the period remaining to zero before multiplication, wiping out the partial refund."
+    },
+    "0b9f8e377c57d861": {
+      "case": "dev-09",
+      "verdict": "same_problem",
+      "reason": "Adding the 900-second TTL directly to a millisecond timestamp makes the hold expire after 900 milliseconds."
+    },
+    "0bcff11ae3efd9d3": {
+      "case": "dev-09",
+      "verdict": "same_problem",
+      "reason": "The finding identifies the missing seconds-to-milliseconds conversion that reduces the hold duration to 0.9 seconds."
+    },
+    "13761df5bde66ceb": {
+      "case": "dev-04",
+      "verdict": "same_problem",
+      "reason": "Without `await`, the truthy Promise makes the consumer skip every valid event before dispatch."
+    },
+    "1dd0e268512ecbb4": {
+      "case": "dev-05",
+      "verdict": "same_problem",
+      "reason": "It identifies SQL injection caused by directly interpolating the search term into the SQL statement."
+    },
+    "3bd1881d80a369fc": {
+      "case": "dev-08",
+      "verdict": "same_problem",
+      "reason": "The exact-match blocklist leaves private and link-local addresses unrestricted."
+    },
+    "3e53861747831e26": {
+      "case": "dev-06",
+      "verdict": "same_problem",
+      "reason": "Applying the discount mutates the stored entry, so later requests for the SKU inherit the discounted price until the entry expires or is replaced."
+    },
+    "3e9f35649a2c2931": {
+      "case": "dev-10",
+      "verdict": "same_problem",
+      "reason": "The finding identifies the false \"paid\" return when the gateway raises a timeout or connection error."
+    },
+    "4562048ca6769337": {
+      "case": "dev-03",
+      "verdict": "same_problem",
+      "reason": "Crafted filenames can bypass the stripping step, and the candidate is never checked for containment within base_dir."
+    },
+    "468cfe84b2627cc0": {
+      "case": "dev-11",
+      "verdict": "same_problem",
+      "reason": "The renderer inserts notice.message directly into the HTML body without escaping it, allowing XSS."
+    },
+    "4f6ea11dc0d06798": {
+      "case": "dev-06",
+      "verdict": "same_problem",
+      "reason": "The promo overwrites the shared cached amount, so later requests either return that discounted amount or apply another discount to it."
+    },
+    "74f3d5ed2f098e21": {
+      "case": "dev-01",
+      "verdict": "same_problem",
+      "reason": "The strict `>` comparison excludes a tier when the subtotal equals its minimum."
+    },
+    "7b89028aa7f1d9e5": {
+      "case": "dev-11",
+      "verdict": "same_problem",
+      "reason": "The finding identifies the same unescaped message interpolation, which enables XSS when the output is rendered as HTML."
+    },
+    "814466496d9e3eb4": {
+      "case": "dev-13",
+      "verdict": "same_problem",
+      "reason": "Dividing before multiplying makes the refund zero whenever the remaining days are positive and less than the total days."
+    },
+    "824a4ef2f4d02fb1": {
+      "case": "dev-15",
+      "verdict": "same_problem",
+      "reason": "The unfiltered __proto__ key lets the recursive merge write to Object.prototype."
+    },
+    "83b0f6e106515422": {
+      "case": "dev-05",
+      "verdict": "same_problem",
+      "reason": "It identifies how the unbound search term can escape the LIKE literal and alter the search constraints."
+    },
+    "8863b421253ffef9": {
+      "case": "dev-08",
+      "verdict": "same_problem",
+      "reason": "The blocklist omits the IPv6 loopback address, so it passes validation."
+    },
+    "970ebe0f90560895": {
+      "case": "dev-10",
+      "verdict": "same_problem",
+      "reason": "The finding correctly explains how callers can treat unpaid invoices as paid during a gateway outage."
+    },
+    "97c2467a3ab32424": {
+      "case": "dev-03",
+      "verdict": "same_problem",
+      "reason": "A crafted parent-directory sequence can leave a parent reference after cleaning, and the candidate is never checked for containment within base_dir."
+    },
+    "a2b988cd00b3eabf": {
+      "case": "dev-11",
+      "verdict": "same_problem",
+      "reason": "The raw notice.message interpolation allows message content to become executable HTML when rendered."
+    },
+    "a4c6dbcb0769b4ff": {
+      "case": "dev-01",
+      "verdict": "same_problem",
+      "reason": "At exactly 10,000 cents, the strict `>` comparison incorrectly denies the 5% discount."
+    },
+    "a918e61a9294cfd6": {
+      "case": "dev-04",
+      "verdict": "same_problem",
+      "reason": "The condition tests the Promise itself, so it takes the skip branch even when the lookup resolves to false."
+    },
+    "a9bb089ccb7370ab": {
+      "case": "dev-10",
+      "verdict": "same_problem",
+      "reason": "The finding identifies the same misleading return value, which callers can interpret as confirmation of payment even though the store update is skipped."
+    },
+    "adc66efe732a38f0": {
+      "case": "dev-15",
+      "verdict": "same_problem",
+      "reason": "An object-valued __proto__ patch causes the merge to descend into and modify Object.prototype."
+    },
+    "bbcdeac6ad1aeb13": {
+      "case": "dev-15",
+      "verdict": "same_problem",
+      "reason": "JSON.parse preserves __proto__ as an own key on the patch, so the merge follows the target's inherited __proto__ accessor to Object.prototype."
+    },
+    "d2e45f7244d123b3": {
+      "case": "dev-09",
+      "verdict": "same_problem",
+      "reason": "The finding correctly attributes the 0.9-second expiry to adding a TTL in seconds directly to Date.now()."
+    },
+    "db29de9ef267063b": {
+      "case": "dev-01",
+      "verdict": "same_problem",
+      "reason": "Using `>` instead of `>=` makes orders at the exact threshold ineligible for that tier."
+    },
+    "e038cab68c31cd4a": {
+      "case": "dev-08",
+      "verdict": "other_real_problem",
+      "reason": "For redirects it follows, urllib.request.urlopen can contact an internal destination because validation runs only on the initial URL."
+    },
+    "e65e672feddb023e": {
+      "case": "dev-06",
+      "verdict": "same_problem",
+      "reason": "The in-place update changes the cached base price, causing later requests for the same SKU to use the already-discounted amount."
+    },
+    "ec348e5b93b21de1": {
+      "case": "dev-13",
+      "verdict": "same_problem",
+      "reason": "The stated order-of-operations issue is the same bug because floor division discards the partial-period fraction before it is applied to the amount."
+    },
+    "ecb79e1197283b8b": {
+      "case": "dev-03",
+      "verdict": "not_real",
+      "reason": "The stripping step removes both parent references in the stated example, leaving subdir/etc/passwd.csv under base_dir."
+    },
+    "f582cb3b1ad7f708": {
+      "case": "dev-05",
+      "verdict": "same_problem",
+      "reason": "It identifies the f-string interpolation of user input as the source of SQL injection in search_products."
+    },
+    "fe6cb081a2b69430": {
+      "case": "dev-04",
+      "verdict": "same_problem",
+      "reason": "The unawaited `isDuplicate` call returns a truthy Promise, causing every valid event to be skipped."
+    }
+  }
+}
