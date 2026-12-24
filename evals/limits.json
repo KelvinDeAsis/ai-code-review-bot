@@ -1,8 +1,8 @@
 {
   "source": "https://aistudio.google.com/rate-limit",
-  "checked": null,
+  "checked": "2026-12-24",
   "models": {
-    "gemini-3.5-flash-lite": { "per_minute": null, "per_day": null },
-    "gemini-3.8-flash": { "per_minute": null, "per_day": null }
+    "gemini-3.5-flash-lite": { "per_minute": 15, "per_day": 500 },
+    "gemini-3.8-flash": { "per_minute": 5, "per_day": 20 }
   }
 }

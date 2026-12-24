@@ -11,7 +11,7 @@ from evals.usage import MeteredTransport, StopRun, Usage
 from reviewbot.diff import right_side_lines
 from reviewbot.model import API_URL
 
-LITE, FLASH = run.MODELS
+LITE, FLASH = MODELS = ("gemini-3.5-flash-lite", "gemini-3.8-flash")
 BEFORE = "def mean(values):\n    return 0\n"
 AFTER = "def mean(values):\n    total = sum(values)\n    return total / len(values)\n"
 
@@ -53,7 +53,7 @@ def start(tmp_path, root, handler=answer, *args, limits=None, sleep=lambda secon
     path = tmp_path / "limits.json"
     path.write_text(json.dumps({"models": limits or {}}), encoding="utf-8")
     return run.main(
-        ["dev", "--results", str(tmp_path / "results"), *args],
+        ["dev", "--results", str(tmp_path / "results"), "--models", *MODELS, *args],
         env={"GEMINI_API_KEY": "key"},
         transport=httpx.MockTransport(handler),
         sleep=sleep,
@@ -175,21 +175,22 @@ def test_a_round_saves_every_review_once(tmp_path, root):
     start(tmp_path, root)
     reviews = saved(tmp_path)
     assert {(r["case"], r["model"], r["run"]) for r in reviews} == {
-        (case, model, 1) for case in ("dev-01", "dev-02") for model in run.MODELS
+        (case, model, 1) for case in ("dev-01", "dev-02") for model in MODELS
     }
     first = reviews[0]
     assert first["completed"] and first["posted"] == first["before_check"] == [finding()]
     assert first["input_tokens"] == 200  # both calls
+    assert json.loads(first["reply"]) == {"findings": [finding()]}  # not the check's reply
     start(tmp_path, root, lambda request: pytest.fail("nothing is left to review"))
     assert saved(tmp_path) == reviews
 
 
 def test_each_case_is_reviewed_back_to_back_and_the_first_model_alternates(root):
-    order = [(c.id, m, r) for c, m, r in run.schedule(load_split("dev", root), run.MODELS, 3)]
+    order = [(c.id, m, r) for c, m, r in run.schedule(load_split("dev", root), MODELS, 3)]
     pairs = list(zip(order[::2], order[1::2], strict=True))
     assert len(set(order)) == 12
     assert all((a[0], a[2]) == (b[0], b[2]) and a[1] != b[1] for a, b in pairs)
-    assert {a[1] for a, _ in pairs} == set(run.MODELS)
+    assert {a[1] for a, _ in pairs} == set(MODELS)
 
 
 def test_a_limit_stops_without_recording_and_the_round_continues_later(tmp_path, root, capsys):

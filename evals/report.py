@@ -20,6 +20,11 @@ MAX_CATCH_LOSS = 0.10
 MAX_EXTRA_FALSE_ALARMS = 0.1  # per pull request, so 1 in 10
 CHEAPER, STRONGER = "gemini-3.5-flash-lite", "gemini-3.8-flash"
 RESAMPLES = 10_000
+LEFT_OUT = (
+    f"{STRONGER} was meant to be compared too. It was left out because its free tier allowed only "
+    "20 requests a day on 2026-12-24, about 10 reviews. In the first practice round it finished 1 "
+    "of 15 reviews, so it has no score, good or bad."
+)
 
 Review = dict[str, Any]
 
@@ -195,6 +200,8 @@ def render(
     if plan["split"] == "scored" and {CHEAPER, STRONGER} <= scorers.keys():
         chosen, why = decide(scorers[CHEAPER], scorers[STRONGER])
         parts.append(f"## Model choice\n\n**{chosen or 'None'}.** {why}")
+    elif STRONGER not in scorers:
+        parts.append(LEFT_OUT)
     parts.append(
         "The pull requests are made up, so real code may score differently. A caught problem has "
         f"the right file, a line within {LINES_AWAY} of the answer and the right reason. The "

@@ -47,6 +47,11 @@ Fixed before any scored run.
 - **Model choice:** Gemini 3.5 Flash-Lite, if it catches at most 10 points fewer problems than
   Gemini 3.8 Flash and raises at most 0.1 more false alarms per pull request. Otherwise 3.8 Flash.
   If either finishes fewer than 95% of its reviews, neither is chosen.
+- **Change on 2026-12-24, before any scored run:** 3.8 Flash was left out, so this rule was not
+  used. Its free tier allows 20 requests a day, about 10 reviews. The scored round would have taken
+  about 14 days, and the bot would meet the same limit in real use. In the first practice round it
+  finished 1 of 15 reviews, so it has no score, good or bad. Flash-Lite is the default because it
+  is the one that can be used for free, not because it won a comparison.
 
 ## Running it
 
