@@ -72,6 +72,7 @@ What to know before trusting them:
 
 - The cases are made up. Gemini Helium wrote them and GPT-6.2 Sol corrected them.
 - The owner checked 10 of the 45 scored cases by hand and found all 10 correct.
+- GPT-6.2 Sol graded the findings. The owner checked 10 of its grades and agreed with all 10.
 - The AI agent that led an earlier stage of the project saw one-line summaries of scored-07 and
   scored-39 before the bot was tuned. Both cases were edited afterwards.
 - The prompt was tuned on 15 other cases. The final version caught 85% of the problems there.
