@@ -287,6 +287,8 @@ def test_a_repository_made_private_after_the_event_is_not_read(tmp_path, private
 def test_nothing_is_sent_when_something_changed_while_reading(tmp_path, change, expected):
     run = Run(tmp_path, **change)
     assert (run.code, run.posted, run.written, run.model.requests) == (0, [], [], [])
+    assert run.requests[-1].url.path == "/repos/o/r/pulls/7"  # after the files, not before
+    assert "/repos/o/r/git/blobs/b1" in [r.url.path for r in run.requests]
     assert expected in run.summary
 
 
