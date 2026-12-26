@@ -14,7 +14,7 @@ import httpx
 
 from reviewbot import filters
 from reviewbot.diff import shared_changes
-from reviewbot.github import MAX_COMPARED_FILES, MAX_FILES, GitHubClient
+from reviewbot.github import MAX_COMPARED_FILES, GitHubClient
 from reviewbot.model import GeminiModel
 from reviewbot.post import (
     MARKER,
@@ -36,6 +36,12 @@ from reviewbot.review import (
 
 MAX_BLOB_BYTES = 1_000_000  # larger files are reviewed from the diff alone
 MAX_CONTENT_FILES = 200  # each needs its own GitHub request; the rest use the diff alone
+
+PRIVATE = (
+    "this repository is private, or its visibility is unknown. On Google's free tier the "
+    "code sent for review may be used to improve Google's products and read by people "
+    'there. To review it anyway, set allow-private-repos to "true".'
+)
 
 
 @dataclass(frozen=True)
@@ -60,16 +66,16 @@ def skip_reason(
         return "pull requests from a fork are not reviewed."
     if pr["user"]["login"] == "dependabot[bot]":
         return "Dependabot pull requests are not reviewed."
-    private = (event.get("repository") or {}).get("private")
-    if private is not False and allow_private != "true":
-        return (
-            "this repository is private, or its visibility is unknown. On Google's free tier the "
-            "code sent for review may be used to improve Google's products and read by people "
-            'there. To review it anyway, set allow-private-repos to "true".'
-        )
+    if _is_private(event.get("repository")) and allow_private != "true":
+        return PRIVATE
     if not api_key:
         return "no Gemini API key was provided."
     return None
+
+
+def _is_private(repository: Mapping[str, Any] | None) -> bool:
+    """Whether it is private, or not known to be public."""
+    return (repository or {}).get("private") is not False
 
 
 def _pull_request(
@@ -91,7 +97,7 @@ def _pull_request(
         title=pull["title"],
         body=pull["body"] or "",
         files=_with_contents(github, head, files),
-        file_limit_reached=len(listed) >= MAX_FILES and pull.get("changed_files") != len(listed),
+        file_limit_reached=pull.get("changed_files") != len(listed),
         since=last if newer is not None else "",
         earlier=[c for c in comments if c],
     )
@@ -164,12 +170,13 @@ def _is_own(comment: Mapping[str, Any]) -> bool:
     return user.get("login") == "github-actions[bot]" and user.get("type") == "Bot"
 
 
-def _find_status(github: GitHubClient, number: int) -> tuple[int | None, str]:
-    """The ID of the bot's one status comment, if any, and the last fully reviewed commit."""
+def _find_status(github: GitHubClient, number: int, base: str) -> tuple[int | None, str]:
+    """The ID of the bot's one status comment, if any, and the last commit fully reviewed against
+    this base branch."""
     for comment in github.list_comments(number):
         body = comment.get("body") or ""
         if _is_own(comment) and body.startswith(MARKER):
-            return comment["id"], last_reviewed(body)
+            return comment["id"], last_reviewed(body, base)
     return None, ""
 
 
@@ -182,12 +189,8 @@ def run(
     event = json.loads(Path(env["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
     # Stripped because an HTTP library may quote a malformed header value in its error.
     api_key = env.get("REVIEWBOT_API_KEY", "").strip()
-    reason = skip_reason(
-        env.get("GITHUB_EVENT_NAME", ""),
-        event,
-        api_key,
-        env.get("REVIEWBOT_ALLOW_PRIVATE_REPOS", ""),
-    )
+    allow_private = env.get("REVIEWBOT_ALLOW_PRIVATE_REPOS", "")
+    reason = skip_reason(env.get("GITHUB_EVENT_NAME", ""), event, api_key, allow_private)
     if reason:
         return _skipped(reason)
 
@@ -199,12 +202,15 @@ def run(
         env.get("GITHUB_API_URL", "https://api.github.com"),
         transport,
     )
-    commit = ""
+    commit = base = ""
     try:
         # Read the head SHA now, next to the file list, so comments match the diff reviewed.
         pull = github.get_pull(number)
-        commit = pull["head"]["sha"]
-        _, last = _find_status(github, number)
+        # The event is a snapshot: a rerun can come long after the repository was made private.
+        if _is_private(pull["base"]["repo"]) and allow_private != "true":
+            return _skipped(PRIVATE)
+        commit, base = pull["head"]["sha"], pull["base"]["ref"]
+        _, last = _find_status(github, number, base)
         if last == commit:
             return _skipped(
                 "this commit was already fully reviewed. "
@@ -218,8 +224,11 @@ def run(
 
     if commit:
         try:
-            if github.get_pull(number)["head"]["sha"] != commit:
+            pull = github.get_pull(number)
+            if pull["head"]["sha"] != commit:
                 return _skipped("a newer commit was pushed during the review. Nothing was posted.")
+            if pull["base"]["ref"] != base:
+                return _skipped("the base branch changed during the review. Nothing was posted.")
         except httpx.HTTPError as error:
             result = _unreadable(error)
 
@@ -234,10 +243,10 @@ def run(
     summary = render_summary(result, model, commit, note, rejected)
     try:
         # A review that is not complete keeps the old commit, so the next one covers its changes.
-        comment_id, last = _find_status(github, number)
+        comment_id, last = _find_status(github, number, base)
         if result.completed and not result.partial and not rejected:
             last = commit
-        body = render_comment(result, model, commit, note, rejected, reviewed=last)
+        body = render_comment(result, model, commit, note, rejected, last, base)
         if comment_id is None:
             github.create_comment(number, body)
         else:

@@ -127,15 +127,19 @@ def _function_lines(path: str, lines: list[Line], content: str) -> set[int]:
             return set()
     if grammar is None:
         return set()
-    functions = _functions(grammar, content)
+    # Walk the changes and the functions down the file together: comparing every change with every
+    # function takes minutes on a very large file.
+    ahead = sorted(((*f, order) for order, f in enumerate(_functions(grammar, content))))[::-1]
+    near: list[tuple[int, int, bool, int]] = []
     shown: set[int] = set()
-    for line in lines:
-        if line.marker == " ":
-            continue
-        around = [f for f in functions if _holds(line, f[0], f[1], source)]
+    for line in sorted((line for line in lines if line.marker != " "), key=lambda line: line.at):
+        while ahead and ahead[-1][0] <= line.at:
+            near.append(ahead.pop())
+        near = [f for f in near if f[1] >= line.at - 1]
+        around = [f for f in near if _holds(line, f[0], f[1], source)]
         if not around:
             continue
-        start, end, broken = min(around, key=lambda f: f[1] - f[0])
+        start, end, broken, _ = min(around, key=lambda f: (f[1] - f[0], f[3]))
         if not broken and end - start < MAX_FUNCTION_LINES:
             shown.update(range(start, end + 1))
     return shown

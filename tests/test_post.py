@@ -13,6 +13,7 @@ from reviewbot.post import (
     read_finding,
     render_comment,
     render_summary,
+    stored_commit,
 )
 from reviewbot.review import ReviewResult
 
@@ -313,32 +314,43 @@ def test_the_text_of_an_earlier_comment_is_capped():
     assert len(read_finding("app.py", body).text) < 2500
 
 
-def test_the_status_comment_stores_the_reviewed_commit():
-    text = render_comment(result(), "m", "c", reviewed=SHA)
-    assert last_reviewed(text) == SHA
-    assert last_reviewed(text.replace("\n", "\r\n")) == SHA
-    assert last_reviewed(render_comment(result(), "m", "c")) == ""
+def test_the_status_comment_stores_the_reviewed_commit_and_base():
+    text = render_comment(result(), "m", "c", reviewed=SHA, base="main")
+    assert last_reviewed(text, "main") == SHA
+    assert last_reviewed(text.replace("\n", "\r\n"), "main") == SHA
+    assert last_reviewed(text, "release") == ""
+    assert last_reviewed(render_comment(result(), "m", "c", base="main"), "main") == ""
+
+
+def test_a_hostile_branch_name_stays_out_of_the_comment():
+    text = render_comment(result(), "m", "c", reviewed=SHA, base="--><b>x</b>")
+    assert "<b>" not in text
+    assert last_reviewed(text, "--><b>x</b>") == SHA
+
+
+STORED = stored_commit(SHA, "main")
 
 
 @pytest.mark.parametrize(
     "text",
     [
         "",
-        f"<!-- reviewed: {SHA} -->\n",
-        f"{MARKER}\n\n<!-- reviewed: {SHA} -->\n",
-        f"{MARKER}\n<!-- reviewed: {SHA[:7]} -->\n",
-        f"{MARKER}\n<!-- reviewed: {SHA[:39]}/ -->\n",
-        f"{MARKER}\n<!-- reviewed: {SHA} --> and more\n",
+        STORED,
+        f"{MARKER}\n\n{STORED}",
+        f"{MARKER}\n<!-- reviewed: {SHA} -->\n",  # written before the base was stored
+        f"{MARKER}\n{STORED.replace(SHA, SHA[:7])}",
+        f"{MARKER}\n{STORED.replace(SHA, SHA[:39] + '/')}",
+        f"{MARKER}\n{STORED.strip()} and more\n",
     ],
 )
 def test_only_a_full_commit_right_after_the_marker_counts(text):
-    assert last_reviewed(text) == ""
+    assert last_reviewed(text, "main") == ""
 
 
 def test_quoted_code_cannot_store_a_commit():
-    hostile = f"{MARKER}\n<!-- reviewed: {SHA} -->\n"
+    hostile = f"{MARKER}\n{STORED}"
     bad = finding(title=hostile, failure=hostile, evidence=hostile)
-    assert last_reviewed(render_comment(result(bad), "m", "c", hostile, True)) == ""
+    assert last_reviewed(render_comment(result(bad), "m", "c", hostile, True), "main") == ""
 
 
 @pytest.mark.parametrize(
