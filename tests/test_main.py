@@ -114,7 +114,7 @@ class Run:
         self.tree_status = 200
         self.blobs = {"b1": SOURCE}
         self.changed_files = None  # None: as many as GitHub lists
-        self.private = False  # what GitHub says now, which can differ from the event
+        self.private = [False]  # what GitHub says at each read; the event can be older
         self.bases = ["main"]  # the base branch at each read; the last one stays
         self.comments: list[dict] = []
         self.comment_status = 201
@@ -182,11 +182,12 @@ class Run:
         if isinstance(head, int):
             return httpx.Response(head, json={})
         base = self.bases.pop(0) if len(self.bases) > 1 else self.bases[0]
+        private = self.private.pop(0) if len(self.private) > 1 else self.private[0]
         pull = {
             "title": "Add mean",
             "body": None,
             "head": {"sha": head},
-            "base": {"ref": base, "repo": {"private": self.private}},
+            "base": {"ref": base, "repo": {"private": private}},
             "changed_files": self.changed_files or len(self.files),
         }
         return httpx.Response(200, json=pull)
@@ -269,14 +270,28 @@ def test_private_repository_calls_nothing(tmp_path):
 
 @pytest.mark.parametrize("private", [True, None])
 def test_a_repository_made_private_after_the_event_is_not_read(tmp_path, private):
-    run = Run(tmp_path, private=private)
+    run = Run(tmp_path, private=[private])
     assert (run.code, run.posted, run.written, run.built) == (0, [], [], [])
     assert "allow-private-repos" in run.summary
     assert not [r for r in run.requests if r.url.path.endswith("/files")]
 
 
+@pytest.mark.parametrize(
+    ("change", "expected"),
+    [
+        ({"private": [False, True]}, "allow-private-repos"),
+        ({"heads": [HEAD, "f" * 40]}, "newer commit was pushed"),
+        ({"bases": ["main", "release"]}, "base branch changed"),
+    ],
+)
+def test_nothing_is_sent_when_something_changed_while_reading(tmp_path, change, expected):
+    run = Run(tmp_path, **change)
+    assert (run.code, run.posted, run.written, run.model.requests) == (0, [], [], [])
+    assert expected in run.summary
+
+
 def test_a_repository_made_private_is_reviewed_when_allowed(tmp_path):
-    assert len(Run(tmp_path, private=True, allow="true").posted) == 1
+    assert len(Run(tmp_path, private=[True], allow="true").posted) == 1
 
 
 def test_allowed_private_repository_is_reviewed(tmp_path):
@@ -669,7 +684,7 @@ def test_a_second_push_after_the_base_branch_changed_is_a_full_review(tmp_path):
 
 
 def test_a_base_branch_changed_during_the_review_posts_nothing(tmp_path):
-    run = Run(tmp_path, bases=["main", "release"])
+    run = Run(tmp_path, bases=["main", "main", "release"])
     assert (run.code, run.posted, run.written) == (0, [], [])
     assert "base branch changed" in run.summary
 
@@ -722,7 +737,7 @@ def test_findings_of_a_rejected_review_come_back_on_the_next_run(tmp_path):
     "model", [FakeModel(finding()), FakeModel(), FakeModel(status="incomplete")]
 )
 def test_a_moved_head_posts_nothing(tmp_path, capsys, model):
-    run = Run(tmp_path, model=model, heads=[HEAD, "f" * 40], comments=[reviewed_comment()])
+    run = Run(tmp_path, model=model, heads=[HEAD, HEAD, "f" * 40], comments=[reviewed_comment()])
     assert (run.code, run.posted, run.written) == (0, [], [])
     assert len(run.model.requests) == 1
     assert "newer commit was pushed" in run.summary
@@ -731,7 +746,7 @@ def test_a_moved_head_posts_nothing(tmp_path, capsys, model):
 
 
 def test_nothing_is_posted_when_the_head_cannot_be_read_again(tmp_path):
-    run = Run(tmp_path, heads=[HEAD, 502], comments=[reviewed_comment()])
+    run = Run(tmp_path, heads=[HEAD, HEAD, 502], comments=[reviewed_comment()])
     assert run.posted == []
     [(_, _, body)] = run.written
     assert "did not finish" in body and "HTTP 502" in body

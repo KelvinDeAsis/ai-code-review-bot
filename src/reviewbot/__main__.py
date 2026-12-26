@@ -78,6 +78,15 @@ def _is_private(repository: Mapping[str, Any] | None) -> bool:
     return (repository or {}).get("private") is not False
 
 
+def _moved(pull: Mapping[str, Any], commit: str, base: str) -> str:
+    """Why a review of `commit` against `base` no longer fits the pull request, if so."""
+    if pull["head"]["sha"] != commit:
+        return "a newer commit was pushed during the review. Nothing was posted."
+    if pull["base"]["ref"] != base:
+        return "the base branch changed during the review. Nothing was posted."
+    return ""
+
+
 def _pull_request(
     github: GitHubClient, number: int, pull: Mapping[str, Any], last: str
 ) -> PullRequest:
@@ -216,7 +225,14 @@ def run(
                 "this commit was already fully reviewed. "
                 "To review it again, delete the bot's status comment and run this job again."
             )
-        result = review(_pull_request(github, number, pull, last), make_model(api_key, model))
+        pr = _pull_request(github, number, pull, last)
+        # Reading takes many requests, so look again right before any code is sent.
+        pull = github.get_pull(number)
+        if _is_private(pull["base"]["repo"]) and allow_private != "true":
+            return _skipped(PRIVATE)
+        if moved := _moved(pull, commit, base):
+            return _skipped(moved)
+        result = review(pr, make_model(api_key, model))
     except httpx.HTTPError as error:
         result = _unreadable(error)
     except Exception as error:
@@ -224,11 +240,8 @@ def run(
 
     if commit:
         try:
-            pull = github.get_pull(number)
-            if pull["head"]["sha"] != commit:
-                return _skipped("a newer commit was pushed during the review. Nothing was posted.")
-            if pull["base"]["ref"] != base:
-                return _skipped("the base branch changed during the review. Nothing was posted.")
+            if moved := _moved(github.get_pull(number), commit, base):
+                return _skipped(moved)
         except httpx.HTTPError as error:
             result = _unreadable(error)
 
