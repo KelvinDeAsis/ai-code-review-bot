@@ -191,6 +191,17 @@ def test_grading_then_reporting(round_folder, tmp_path, capsys):
         report.main(arguments)
 
 
+def test_the_report_says_when_the_finish_rule_was_missed_and_when_it_is_a_rerun():
+    plan = {"split": "scored", "models": [LITE], "runs": 1, "commit": "a" * 40}
+    plan["settings"] = {"thinking_level": "medium"}
+    first = report.render(plan, [reviewed(completed=False)], [case()], {})
+    assert "missed the finish rule" in first and "rerun" not in first
+    plan |= {"retry_of": "scored", "retried": 1}
+    again = report.render(plan, [reviewed()], [case()], {})
+    assert "missed the finish rule" not in again
+    assert "This is a rerun, not the main score." in again and "`scored`" in again
+
+
 @pytest.mark.parametrize(
     "text",
     ["", "{}", reply(), reply("maybe"), reply("not_real", "not_real"), reply("not_real", first=2)],

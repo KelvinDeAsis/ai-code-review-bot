@@ -52,6 +52,12 @@ Fixed before any scored run.
   about 14 days, and the bot would meet the same limit in real use. In the first practice round it
   finished 1 of 15 reviews, so it has no score, good or bad. Flash-Lite is the default because it
   is the one that can be used for free, not because it won a comparison.
+- **The first attempt missed the 95% rule.** `results/scored` stopped at the daily limit on
+  2026-12-24 with 123 of 135 reviews saved, 11 of them unfinished: Google refused 10 for its limits
+  and was overloaded for 1. The 12 that had not started ran on 2026-12-26. The planned answer to a
+  missed rule was to run all 135 again. Instead, before anything was graded, the owner chose to run
+  only the 11 unfinished reviews once more. `results/scored-retry` holds that rerun next to copies
+  of the finished reviews. `results/scored` stays the main score.
 
 ## Running it
 

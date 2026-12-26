@@ -116,6 +116,23 @@ def decide(cheaper: Scorer, stronger: Scorer) -> tuple[str | None, str]:
     return (CHEAPER if within else STRONGER), numbers
 
 
+def _finish_note(models: Sequence[str]) -> str:
+    return (
+        f"**This round missed the finish rule.** {', '.join(models)} finished fewer than "
+        f"{_percent(MIN_FINISHED)} of its reviews, the minimum fixed before any scored run. "
+        "Unfinished reviews count as misses above."
+    )
+
+
+def _retry_note(plan: dict[str, Any]) -> str:
+    return (
+        f"**This is a rerun, not the main score.** The main score is the first attempt, "
+        f"`{plan['retry_of']}`. Here its {plan['retried']} unfinished reviews were run once more, "
+        "with the same bot and cases. Every other review is copied from the first attempt. This "
+        "was decided before anything was graded."
+    )
+
+
 def _points(difference: float) -> str:
     return f"{abs(difference) * 100:.1f} points {'more' if difference >= 0 else 'fewer'}"
 
@@ -190,6 +207,8 @@ def render(
         f"{days[0]} to {days[-1]}. Bot commit `{plan['commit'][:7]}`, "
         f"thinking level {plan['settings']['thinking_level']}.",
     ]
+    if "retry_of" in plan:
+        parts.append(_retry_note(plan))
     scorers = {m: Scorer([r for r in reviews if r["model"] == m], cases, grades) for m in models}
     table = ["| | " + " | ".join(models) + " |", "|---|" + "---|" * len(models)]
     table += [
@@ -197,6 +216,9 @@ def render(
         for label, show in ROWS
     ]
     parts.append("\n".join(table))
+    short = [m for m in models if scorers[m].completion() < MIN_FINISHED]
+    if plan["split"] == "scored" and short:
+        parts.append(_finish_note(short))
     if plan["split"] == "scored" and {CHEAPER, STRONGER} <= scorers.keys():
         chosen, why = decide(scorers[CHEAPER], scorers[STRONGER])
         parts.append(f"## Model choice\n\n**{chosen or 'None'}.** {why}")
