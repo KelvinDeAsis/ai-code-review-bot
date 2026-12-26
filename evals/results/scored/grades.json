@@ -1,0 +1,441 @@
+{
+  "grader": "gpt-6.2-sol",
+  "effort": "medium",
+  "grades": {
+    "0003379fd28af369": {
+      "case": "scored-33",
+      "verdict": "same_problem",
+      "reason": "Direct interpolation of unvalidated sort_by lets callers alter the ORDER BY expression, though execution of separate SQL statements depends on the database driver."
+    },
+    "014b1bf633672786": {
+      "case": "scored-44",
+      "verdict": "same_problem",
+      "reason": "Discarding the save promise lets the transaction finish while the write is pending and prevents a rejected save from triggering rollback."
+    },
+    "0ff62d43847b4824": {
+      "case": "scored-16",
+      "verdict": "same_problem",
+      "reason": "The string prefix check accepts paths in sibling directories whose names begin with the staging directory’s name."
+    },
+    "116aff06bf1bdcd1": {
+      "case": "scored-28",
+      "verdict": "same_problem",
+      "reason": "The new validator checks IP syntax but drops the routability checks, so private and link-local literals outside the blocklist pass."
+    },
+    "127d7a179e65934c": {
+      "case": "scored-36",
+      "verdict": "same_problem",
+      "reason": "Invalidate trims both inputs without lowercasing them, so uppercase input can leave the lowercase entry in the cache."
+    },
+    "13936236706a92bb": {
+      "case": "scored-24",
+      "verdict": "same_problem",
+      "reason": "The dispatcher advances last_seen_id before sending and saves it after RuntimeError, causing later runs to skip the failed batch."
+    },
+    "15465f89d44a444b": {
+      "case": "scored-12",
+      "verdict": "same_problem",
+      "reason": "The runner never clears its failure list, so later tenant reports include earlier tenants’ failed invoice IDs."
+    },
+    "16964e786c64a992": {
+      "case": "scored-03",
+      "verdict": "same_problem",
+      "reason": "A due trial scheduled to cancel bypasses the pause check when it has a payment method, so it reaches the charge call."
+    },
+    "173eb63dbab76581": {
+      "case": "scored-33",
+      "verdict": "same_problem",
+      "reason": "The query inserts caller-supplied sort_by directly into ORDER BY, allowing the caller to change the SQL expression."
+    },
+    "191b72248fae4f33": {
+      "case": "scored-35",
+      "verdict": "same_problem",
+      "reason": "A filename with parent-directory components and an allowed extension can lead the read and delete helpers outside the user's avatar directory."
+    },
+    "1a2f61e24d1346a3": {
+      "case": "scored-06",
+      "verdict": "same_problem",
+      "reason": "A protocol-relative URL starts with `/` and lacks `://`, so it passes validation and can redirect the user to an external host."
+    },
+    "24955e0bc93d8b48": {
+      "case": "scored-30",
+      "verdict": "same_problem",
+      "reason": "The replacement check can never match when the start hour exceeds the end hour."
+    },
+    "264b21f8679e657e": {
+      "case": "scored-06",
+      "verdict": "same_problem",
+      "reason": "The check accepts `//evil.com` because it starts with `/` and lacks `://`, allowing an external redirect."
+    },
+    "383cee573fd61ee1": {
+      "case": "scored-25",
+      "verdict": "same_problem",
+      "reason": "The folder lookup checks existence without checking organization ownership, so an admin can revoke members of equal or lower rank in another organization."
+    },
+    "3c53efd4e85ada72": {
+      "case": "scored-03",
+      "verdict": "same_problem",
+      "reason": "The finding identifies the same charge path caused by the pause predicate rejecting a scheduled-to-cancel trial with a payment method, whose intended outcome is to pause."
+    },
+    "3e405e1dc01748e4": {
+      "case": "scored-30",
+      "verdict": "same_problem",
+      "reason": "The new check rejects every hour in an overnight window such as 22:00 to 06:00."
+    },
+    "44482897bb6d8fda": {
+      "case": "scored-01",
+      "verdict": "same_problem",
+      "reason": "Direct interpolation of the request-supplied sort_by lets it change ORDER BY syntax."
+    },
+    "4e6ed792c338ee07": {
+      "case": "scored-37",
+      "verdict": "same_problem",
+      "reason": "The leading-slash check accepts protocol-relative URLs, which can send the browser to an external host."
+    },
+    "5258db46428c4b34": {
+      "case": "scored-25",
+      "verdict": "same_problem",
+      "reason": "The revocation gate checks the actor’s rank without requiring the actor and folder to belong to the same organization."
+    },
+    "52f7721a53ed6ae6": {
+      "case": "scored-37",
+      "verdict": "same_problem",
+      "reason": "A URL beginning with two slashes and containing no backslashes passes the check and can redirect the browser to an attacker-chosen host."
+    },
+    "53ffb5401efd287f": {
+      "case": "scored-10",
+      "verdict": "same_problem",
+      "reason": "Deleting by newPlanId leaves the stale entitlement entry stored under orgId."
+    },
+    "543f619de9a1f026": {
+      "case": "scored-16",
+      "verdict": "same_problem",
+      "reason": "A resolved path outside staging can pass `startswith` when it begins with the full staging path."
+    },
+    "554b429b865294ae": {
+      "case": "scored-05",
+      "verdict": "same_problem",
+      "reason": "At UTC−8, the midnight UTC cutoff excludes events from 16:00 onward on the final local date."
+    },
+    "599897451a347027": {
+      "case": "scored-04",
+      "verdict": "same_problem",
+      "reason": "The prefix check accepts paths in sibling directories whose names begin with the tenant directory name."
+    },
+    "5eb998913d4b5672": {
+      "case": "scored-12",
+      "verdict": "same_problem",
+      "reason": "Reusing the runner carries failed invoice IDs from prior tenants into each subsequent report."
+    },
+    "5fa421413c3332fa": {
+      "case": "scored-33",
+      "verdict": "same_problem",
+      "reason": "Interpolating sort_by without checking it against allowed columns lets caller input become part of the ORDER BY expression."
+    },
+    "60514703cdc9115a": {
+      "case": "scored-20",
+      "verdict": "same_problem",
+      "reason": "Omitting tenantId makes same-named queues share a cache entry, so one tenant can inherit another tenant’s concurrency limit."
+    },
+    "61a824d291ca0573": {
+      "case": "scored-01",
+      "verdict": "same_problem",
+      "reason": "The query inserts sort_by as SQL without restricting it to supported columns."
+    },
+    "61fd159a7d222d01": {
+      "case": "scored-10",
+      "verdict": "same_problem",
+      "reason": "The cache uses orgId as its key, so deleting by newPlanId fails to invalidate the organization's cached entitlements."
+    },
+    "632e73da367b2c25": {
+      "case": "scored-28",
+      "verdict": "same_problem",
+      "reason": "Removing the global and reserved address checks lets private, loopback, and link-local literals outside the exact blocklist pass."
+    },
+    "6380474f8199947d": {
+      "case": "scored-09",
+      "verdict": "same_problem",
+      "reason": "With neither an explicit secret nor an environment secret, the verifier returns True before checking the signature."
+    },
+    "6564e68629eda685": {
+      "case": "scored-20",
+      "verdict": "same_problem",
+      "reason": "A lookup keyed only by queueName can return another tenant’s cached configuration while the entry is fresh."
+    },
+    "6a236c5b60e8309a": {
+      "case": "scored-15",
+      "verdict": "same_problem",
+      "reason": "The literal hostname denylist lets report owners register callbacks to private or link-local addresses."
+    },
+    "78b55b3a6c5d8401": {
+      "case": "scored-14",
+      "verdict": "same_problem",
+      "reason": "The finding identifies the milliseconds-versus-seconds mismatch that skips ordinary expired files, though it overstates the impact by saying it affects every entry."
+    },
+    "7956d9b0b57c819b": {
+      "case": "scored-10",
+      "verdict": "same_problem",
+      "reason": "The plan change deletes using the new plan's ID, leaving the old entitlements cached under the organization's ID."
+    },
+    "7a507a2f9cb5517d": {
+      "case": "scored-18",
+      "verdict": "same_problem",
+      "reason": "Adding extraMinutes directly to the millisecond timestamp extends a five-minute request by only five milliseconds."
+    },
+    "7a69a9738f6a2e8a": {
+      "case": "scored-34",
+      "verdict": "same_problem",
+      "reason": "Fixed millisecond steps shift the appointment’s local start time when the time zone’s UTC offset changes."
+    },
+    "7c43f2e99a3f4abe": {
+      "case": "scored-35",
+      "verdict": "same_problem",
+      "reason": "Absolute paths and parent-directory traversal can escape the avatar directory when the filename has an allowed extension."
+    },
+    "7de301007cb90575": {
+      "case": "scored-43",
+      "verdict": "same_problem",
+      "reason": "The unescaped note can inject active markup when the tooltip is rendered as HTML."
+    },
+    "7ebf3fd6bc9bb9db": {
+      "case": "scored-43",
+      "verdict": "same_problem",
+      "reason": "Interpolating untrusted note text directly into the tooltip HTML creates the XSS risk described in the answer key."
+    },
+    "7f24e7a7e2719c85": {
+      "case": "scored-44",
+      "verdict": "same_problem",
+      "reason": "The transaction can commit before the preferences write completes because its callback does not await the save promise or propagate its rejection."
+    },
+    "7fd995b6a70215bc": {
+      "case": "scored-35",
+      "verdict": "same_problem",
+      "reason": "The example passes extension validation and can target a file outside the avatar directory if that file exists and the process has sufficient permissions."
+    },
+    "7fde49fcbeb061c7": {
+      "case": "scored-30",
+      "verdict": "same_problem",
+      "reason": "Removing the midnight wraparound logic causes notifications to be sent during overnight quiet hours."
+    },
+    "8435c2deaf48d765": {
+      "case": "scored-16",
+      "verdict": "same_problem",
+      "reason": "The missing path separator boundary lets a file path in a similarly named sibling directory pass the containment check."
+    },
+    "86cee7d461b1e824": {
+      "case": "scored-14",
+      "verdict": "same_problem",
+      "reason": "The finding correctly explains that comparing millisecond timestamps against a cutoff in seconds causes ordinary expired files to be skipped."
+    },
+    "86fcadc02427aa36": {
+      "case": "scored-18",
+      "verdict": "same_problem",
+      "reason": "The code treats the requested number of minutes as milliseconds when updating expiresAt."
+    },
+    "88af7d6d03d6cc9f": {
+      "case": "scored-05",
+      "verdict": "same_problem",
+      "reason": "Using UTC to construct the exclusive end makes the filter close early for tenants west of UTC."
+    },
+    "8b9deda615e974d8": {
+      "case": "scored-06",
+      "verdict": "same_problem",
+      "reason": "`isSafeInternalPath` returns true for `//evil.com` because the leading slash passes the prefix check and the absence of `://` skips the regex check."
+    },
+    "8fd959a44975ef08": {
+      "case": "scored-19",
+      "verdict": "same_problem",
+      "reason": "Without a column allowlist, SQLite can interpret the interpolated sort_by value as an ORDER BY expression."
+    },
+    "8feb8adc600c8cea": {
+      "case": "scored-23",
+      "verdict": "same_problem",
+      "reason": "The leading-slash check accepts protocol-relative URLs that resolve to a different host after login."
+    },
+    "915876d8c55a726f": {
+      "case": "scored-40",
+      "verdict": "same_problem",
+      "reason": "The recursive call records nested writes in a fresh array that the caller discards."
+    },
+    "9d8819b24e222e3c": {
+      "case": "scored-34",
+      "verdict": "same_problem",
+      "reason": "Adding 24 elapsed hours across a daylight saving transition can move an appointment from 09:00 to 10:00 local time."
+    },
+    "9db665f28f2b6b09": {
+      "case": "scored-37",
+      "verdict": "same_problem",
+      "reason": "The function accepts a double-slash URL as a local path even though the browser can interpret it as an external redirect."
+    },
+    "a01864bcf7b59f51": {
+      "case": "scored-01",
+      "verdict": "same_problem",
+      "reason": "The finding identifies the same injection path through unchecked sort_by interpolation into ORDER BY."
+    },
+    "a1d7987bc17d5887": {
+      "case": "scored-19",
+      "verdict": "same_problem",
+      "reason": "The finding identifies the same direct interpolation that lets callers change the query’s ordering logic."
+    },
+    "a5205d44a291321e": {
+      "case": "scored-21",
+      "verdict": "same_problem",
+      "reason": "When the timestamp passes the freshness check, a missing signature header lets the request pass verification without authenticating the body."
+    },
+    "af120b79e339512c": {
+      "case": "scored-42",
+      "verdict": "same_problem",
+      "reason": "The inverted comparison marks entries as expired before the TTL plus grace period elapses and as valid once it elapses."
+    },
+    "b45eb8dd830929a1": {
+      "case": "scored-24",
+      "verdict": "same_problem",
+      "reason": "The next run resumes from the saved last_seen_id, which already includes the batch that raised RuntimeError."
+    },
+    "b6afeea048c2edda": {
+      "case": "scored-21",
+      "verdict": "same_problem",
+      "reason": "The verifier returns true for an omitted signature header before performing any HMAC check."
+    },
+    "b894298e91018b53": {
+      "case": "scored-42",
+      "verdict": "same_problem",
+      "reason": "The less-than comparison makes lookups delete fresh entries and return entries that have reached or passed the expiration threshold."
+    },
+    "bcc758232c1e66e5": {
+      "case": "scored-23",
+      "verdict": "same_problem",
+      "reason": "A protocol-relative URL passes the slash check and can redirect the user to another host."
+    },
+    "bd2cfe5c316bdd5f": {
+      "case": "scored-20",
+      "verdict": "same_problem",
+      "reason": "Two tenants with a queue named 'default' use the same cache key, so either can receive the configuration cached by the other."
+    },
+    "bed41ebfc84753df": {
+      "case": "scored-12",
+      "verdict": "same_problem",
+      "reason": "The failure list persists on the runner across calls, so it can report earlier tenants’ failures even when the current tenant has none."
+    },
+    "c1cf1eaa6cd6fd4b": {
+      "case": "scored-19",
+      "verdict": "same_problem",
+      "reason": "The finding identifies the same injection point, where SQLite can evaluate caller-supplied expressions within the existing query."
+    },
+    "c28da6a819c8bfb9": {
+      "case": "scored-43",
+      "verdict": "same_problem",
+      "reason": "Direct interpolation lets note text become markup when a caller renders the returned string as HTML."
+    },
+    "c409a125fa273cd4": {
+      "case": "scored-34",
+      "verdict": "same_problem",
+      "reason": "Fixed 24-hour steps shift later occurrences while the new UTC offset is in effect."
+    },
+    "c540ce3e92818cb5": {
+      "case": "scored-08",
+      "verdict": "same_problem",
+      "reason": "The unawaited Promise is truthy even when it resolves to false, so new invoices are skipped before the gateway is called."
+    },
+    "c6be9a0641963a07": {
+      "case": "scored-09",
+      "verdict": "same_problem",
+      "reason": "When the verifier falls back to the environment and WEBHOOK_SIGNING_SECRET is unset, the empty string triggers unconditional acceptance."
+    },
+    "c80d4228f629e622": {
+      "case": "scored-04",
+      "verdict": "not_real",
+      "reason": "The call resolves to the local readStorageFile function defined in storage/download.js."
+    },
+    "cc1ae95e72ae804b": {
+      "case": "scored-26",
+      "verdict": "same_problem",
+      "reason": "Multiplying the 1-based page number by the page size yields an offset of 100 for the first page, skipping the first 100 rows."
+    },
+    "cd8eda868b7c9d23": {
+      "case": "scored-05",
+      "verdict": "same_problem",
+      "reason": "The UTC end boundary can filter out events that still belong to the tenant’s final report date."
+    },
+    "d004da27f69e2708": {
+      "case": "scored-08",
+      "verdict": "same_problem",
+      "reason": "The condition tests the Promise itself, so invoices with no recorded charge are treated as already charged."
+    },
+    "d1401bc01b463ab1": {
+      "case": "scored-08",
+      "verdict": "same_problem",
+      "reason": "Without await, the truthy Promise always sends execution into the duplicate branch, including for first-time charges."
+    },
+    "d68d61f8c09fd9fc": {
+      "case": "scored-24",
+      "verdict": "same_problem",
+      "reason": "RuntimeError stops the loop before the batch is marked delivered, but the saved checkpoint already includes its event IDs."
+    },
+    "d7f122a5a2bbea91": {
+      "case": "scored-15",
+      "verdict": "same_problem",
+      "reason": "IPv6 loopback is another internal destination that the literal hostname denylist allows report owners to register."
+    },
+    "da72fce91056c202": {
+      "case": "scored-40",
+      "verdict": "same_problem",
+      "reason": "Omitting the shared accumulator leaves the audit event empty for nested-only updates and incomplete for mixed updates."
+    },
+    "de5b2b023bedfe8c": {
+      "case": "scored-36",
+      "verdict": "same_problem",
+      "reason": "The trim-only call to joinCacheKey preserves uppercase input, causing it to miss the key that buildCacheKey lowercased when storing the entry."
+    },
+    "e5811ab36106cce7": {
+      "case": "scored-44",
+      "verdict": "same_problem",
+      "reason": "Without awaiting the save promise, persistProfile can read and return a view with stale preferences while the write is pending."
+    },
+    "e61f1fcf9bda762c": {
+      "case": "scored-18",
+      "verdict": "same_problem",
+      "reason": "The missing factor of 60,000 makes the extension 60,000 times shorter than requested."
+    },
+    "e6a110e589e365d5": {
+      "case": "scored-23",
+      "verdict": "same_problem",
+      "reason": "The validator accepts a double-slash prefix, allowing the URL to specify a different host."
+    },
+    "e833a5834be1603d": {
+      "case": "scored-09",
+      "verdict": "same_problem",
+      "reason": "The verifier treats an empty signing secret as successful verification, even when the incoming request has no valid signature."
+    },
+    "e89bbbfa8459ee99": {
+      "case": "scored-04",
+      "verdict": "not_real",
+      "reason": "The readBundleEntries function can call readStorageFile because both functions are defined in the same module."
+    },
+    "e9e7e49513dda9fc": {
+      "case": "scored-40",
+      "verdict": "same_problem",
+      "reason": "Recursive calls omit the accumulator, so the audit event misses paths written inside existing groups."
+    },
+    "ee7b3cea42b411d8": {
+      "case": "scored-42",
+      "verdict": "same_problem",
+      "reason": "The predicate reverses the expiration test, so a lookup evicts a fresh entry and keeps a stale entry if it is still in the cache."
+    },
+    "f077e9d6ef6620d8": {
+      "case": "scored-04",
+      "verdict": "same_problem",
+      "reason": "The missing path separator lets sibling directories with the same name prefix pass the boundary check."
+    },
+    "f357c20f81991fe3": {
+      "case": "scored-03",
+      "verdict": "same_problem",
+      "reason": "The finding identifies the conjunction that lets a due trial scheduled to cancel reach the charge call when it has a payment method."
+    },
+    "f4d93735482c9c1e": {
+      "case": "scored-25",
+      "verdict": "same_problem",
+      "reason": "Both rank checks can pass for a member in another organization because neither compares the actor’s organization ID with the folder’s."
+    }
+  }
+}

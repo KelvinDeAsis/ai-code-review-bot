@@ -1,0 +1,51 @@
+{
+  "grader": "gpt-6.2-sol",
+  "effort": "medium",
+  "grades": {
+    "17dc8a7392058b68": {
+      "case": "dev-04",
+      "verdict": "same_problem",
+      "reason": "Without await, the condition tests the truthy Promise returned by isDuplicate, so every valid event is skipped before its handler can run."
+    },
+    "4a29d8131aaac332": {
+      "case": "dev-01",
+      "verdict": "same_problem",
+      "reason": "The strict `>` comparison excludes subtotals that exactly equal a tier’s minimum, so a subtotal of 10,000 cents receives no volume discount."
+    },
+    "639be6830099c54c": {
+      "case": "dev-13",
+      "verdict": "same_problem",
+      "reason": "Floor division rounds any positive fraction of the billing cycle down to zero before multiplication, so a mid-cycle cancellation yields a zero refund."
+    },
+    "73547707ae658096": {
+      "case": "dev-15",
+      "verdict": "same_problem",
+      "reason": "The finding identifies the same prototype pollution bug: an unfiltered `__proto__` key makes the merge recurse into and modify `Object.prototype`."
+    },
+    "7a3f22aff1c9b795": {
+      "case": "dev-06",
+      "verdict": "same_problem",
+      "reason": "Applying a promo mutates the shared cache entry, so later quotes use the discounted amount and can compound the discount until the entry expires."
+    },
+    "92c8acb2eed4f682": {
+      "case": "dev-09",
+      "verdict": "same_problem",
+      "reason": "Adding the 900-second TTL directly to a millisecond timestamp makes holds expire after 900 milliseconds instead of 15 minutes."
+    },
+    "aad347c39999953d": {
+      "case": "dev-08",
+      "verdict": "same_problem",
+      "reason": "The IPv6 loopback example demonstrates the same SSRF flaw because the exact-match blocklist omits that address."
+    },
+    "f79e889618f65747": {
+      "case": "dev-05",
+      "verdict": "same_problem",
+      "reason": "The finding identifies the same SQL injection flaw caused by interpolating the user-controlled query directly into the SQL string."
+    },
+    "fcc17107e018421b": {
+      "case": "dev-10",
+      "verdict": "same_problem",
+      "reason": "A gateway timeout or connection error makes the function return 'paid' without updating the store, so callers may treat unpaid or failed invoices as paid."
+    }
+  }
+}

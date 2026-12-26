@@ -47,6 +47,35 @@ Fixed before any scored run.
 - **Model choice:** Gemini 3.5 Flash-Lite, if it catches at most 10 points fewer problems than
   Gemini 3.8 Flash and raises at most 0.1 more false alarms per pull request. Otherwise 3.8 Flash.
   If either finishes fewer than 95% of its reviews, neither is chosen.
+- **Change on 2026-12-24, before any scored run:** 3.8 Flash was left out, so this rule was not
+  used. Its free tier allows 20 requests a day, about 10 reviews. The scored round would have taken
+  about 14 days, and the bot would meet the same limit in real use. In the first practice round it
+  finished 1 of 15 reviews, so it has no score, good or bad. Flash-Lite is the default because it
+  is the one that can be used for free, not because it won a comparison.
+- **The first attempt missed the 95% rule.** `results/scored` stopped at the daily limit on
+  2026-12-24 with 123 of 135 reviews saved, 11 of them unfinished: Google refused 10 for its limits
+  and was overloaded for 1. The 12 that had not started ran on 2026-12-26. The planned answer to a
+  missed rule was to run all 135 again. Instead, before anything was graded, the owner chose to run
+  only the 11 unfinished reviews once more. `results/scored-retry` holds that rerun next to copies
+  of the finished reviews. `results/scored` stays the main score.
+
+## Results
+
+Gemini 3.5 Flash-Lite, 45 scored cases, 3 runs each:
+
+| | Problems caught (95% interval) | False alarms per pull request | Reviews finished |
+|---|---|---|---|
+| [First attempt, the main score](results/scored/report.md) | 74% (61% to 86%) | 0.03 (4 in 124) | 92% |
+| [With the 11 unfinished reviews rerun](results/scored-retry/report.md) | 77% (64% to 89%) | 0.03 (4 in 135) | 100% |
+
+What to know before trusting them:
+
+- The cases are made up. Gemini Helium wrote them and GPT-6.2 Sol corrected them.
+- The owner checked 10 of the 45 scored cases by hand and found all 10 correct.
+- GPT-6.2 Sol graded the findings. The owner checked 10 of its grades and agreed with all 10.
+- The AI agent that led an earlier stage of the project saw one-line summaries of scored-07 and
+  scored-39 before the bot was tuned. Both cases were edited afterwards.
+- The prompt was tuned on 15 other cases. The final version caught 85% of the problems there.
 
 ## Running it
 

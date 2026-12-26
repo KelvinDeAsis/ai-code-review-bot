@@ -1,0 +1,141 @@
+{
+  "grader": "gpt-6.2-sol",
+  "effort": "medium",
+  "grades": {
+    "0a396af4c21f93cb": {
+      "case": "dev-08",
+      "verdict": "same_problem",
+      "reason": "The finding identifies the same SSRF flaw in the exact-match blocklist, which lets unlisted loopback and link-local addresses pass validation."
+    },
+    "0e9423e40c4b421b": {
+      "case": "dev-09",
+      "verdict": "same_problem",
+      "reason": "Adding the TTL in seconds directly to a millisecond timestamp makes the hold expire after 900 milliseconds."
+    },
+    "1e8749dab524553c": {
+      "case": "dev-09",
+      "verdict": "same_problem",
+      "reason": "The finding identifies the missing seconds-to-milliseconds conversion that reduces the hold duration from 15 minutes to 900 milliseconds."
+    },
+    "204107a81c69dadc": {
+      "case": "dev-03",
+      "verdict": "same_problem",
+      "reason": "The finding identifies the same traversal flaw: the filename cleanup can leave a parent-directory segment, and the resulting path is never checked for containment within base_dir."
+    },
+    "2a6140c64e75f370": {
+      "case": "dev-06",
+      "verdict": "same_problem",
+      "reason": "The promo mutates the shared cache entry, so later requests can reuse or compound the discount before the entry expires."
+    },
+    "2d2d3f724896ac4f": {
+      "case": "dev-13",
+      "verdict": "same_problem",
+      "reason": "Floor division truncates the partial-period fraction to zero before multiplication, so the refund is zero."
+    },
+    "3e017cfb7f84db29": {
+      "case": "dev-15",
+      "verdict": "not_real",
+      "reason": "The assignment can change the target’s own prototype, but it does not modify Object.prototype."
+    },
+    "509c076c1734a04f": {
+      "case": "dev-05",
+      "verdict": "same_problem",
+      "reason": "The finding identifies direct interpolation of user input into the SQL string as the source of SQL injection."
+    },
+    "64ddb470c00cb337": {
+      "case": "dev-05",
+      "verdict": "same_problem",
+      "reason": "The finding identifies the unparameterized search term in the ILIKE clause as the source of SQL injection."
+    },
+    "726b8fec89e802c9": {
+      "case": "dev-04",
+      "verdict": "same_problem",
+      "reason": "The missing await makes the condition test a truthy Promise, so every valid event is skipped."
+    },
+    "7303bb62d34ff156": {
+      "case": "dev-13",
+      "verdict": "same_problem",
+      "reason": "The finding identifies that 15 // 30 evaluates to zero before the refund amount is multiplied."
+    },
+    "7423b434adbf2ebd": {
+      "case": "dev-10",
+      "verdict": "same_problem",
+      "reason": "Returning 'paid' on TimeoutError or ConnectionError can make callers treat an unpaid invoice as paid even though the store is unchanged."
+    },
+    "7dee6feec00c8be6": {
+      "case": "dev-15",
+      "verdict": "same_problem",
+      "reason": "The unfiltered `__proto__` key lets the recursive merge reach and modify Object.prototype."
+    },
+    "887b281074e6623f": {
+      "case": "dev-11",
+      "verdict": "same_problem",
+      "reason": "The renderer inserts unescaped notice.message into the HTML, allowing untrusted messages to cause XSS."
+    },
+    "89b451859c222803": {
+      "case": "dev-01",
+      "verdict": "same_problem",
+      "reason": "The strict greater-than comparison excludes the matching tier when the subtotal equals its minimum."
+    },
+    "8ce49a6e819807b8": {
+      "case": "dev-13",
+      "verdict": "same_problem",
+      "reason": "The finding identifies the same truncation of a positive partial-period fraction to zero cents."
+    },
+    "8d2f53aa701df3c7": {
+      "case": "dev-04",
+      "verdict": "same_problem",
+      "reason": "The condition treats the unawaited Promise as true and returns before any handler runs."
+    },
+    "8f2cd198460560ae": {
+      "case": "dev-04",
+      "verdict": "same_problem",
+      "reason": "The condition sees the Promise instead of its resolved boolean, so every valid event is treated as a duplicate."
+    },
+    "9ce1295d4443f71a": {
+      "case": "dev-05",
+      "verdict": "same_problem",
+      "reason": "The finding identifies the same SQL injection flaw caused by inserting the search term into the statement with an f-string."
+    },
+    "9d0bcceb890cbad0": {
+      "case": "dev-09",
+      "verdict": "same_problem",
+      "reason": "The finding identifies the unit mismatch between the TTL and the default timestamp that sets expiry only 900 milliseconds ahead."
+    },
+    "a2abe4b168d9d957": {
+      "case": "dev-10",
+      "verdict": "same_problem",
+      "reason": "The handler returns 'paid' after either gateway exception, so callers can mistake a pending invoice for a paid one."
+    },
+    "b659377214b9a361": {
+      "case": "dev-01",
+      "verdict": "same_problem",
+      "reason": "A subtotal equal to a tier’s minimum fails the strict comparison and misses that tier’s discount."
+    },
+    "badc2da8a2d6d992": {
+      "case": "dev-11",
+      "verdict": "same_problem",
+      "reason": "The reported interpolation of notice.message bypasses HTML escaping and allows XSS when the banner is rendered."
+    },
+    "c4c021e4204a6176": {
+      "case": "dev-10",
+      "verdict": "same_problem",
+      "reason": "A gateway timeout or connection error causes the function to report 'paid' without verifying or persisting that status."
+    },
+    "d03866f2133f9b5c": {
+      "case": "dev-01",
+      "verdict": "same_problem",
+      "reason": "At exactly 10,000 cents, the strict comparison skips the 5% tier and leaves the order without a volume discount."
+    },
+    "d1a6d6aa56a6136e": {
+      "case": "dev-06",
+      "verdict": "same_problem",
+      "reason": "The promo overwrites the cached base price, so later requests without a promo receive the discounted amount."
+    },
+    "fb22141ad435c3d5": {
+      "case": "dev-06",
+      "verdict": "same_problem",
+      "reason": "The in-place update discounts the cached price for subsequent requests, with the effect lasting until the entry expires or is replaced."
+    }
+  }
+}

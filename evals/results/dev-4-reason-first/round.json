@@ -1,0 +1,17 @@
+{
+  "split": "dev",
+  "models": [
+    "gemini-3.5-flash-lite"
+  ],
+  "runs": 3,
+  "fingerprint": "b188e8228d1bd717",
+  "settings": {
+    "thinking_level": "medium",
+    "max_output_tokens": 16000,
+    "check_max_output_tokens": 8000,
+    "input_budget": 60000,
+    "api_revision": "2026-05-20"
+  },
+  "commit": "3d1876ea3993e6e041ccc86094319b5c6e430a67",
+  "started": "2026-12-24T16:21:24+00:00"
+}

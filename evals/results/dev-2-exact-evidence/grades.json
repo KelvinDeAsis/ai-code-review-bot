@@ -1,0 +1,51 @@
+{
+  "grader": "gpt-6.2-sol",
+  "effort": "medium",
+  "grades": {
+    "66d16ef3c9aa313b": {
+      "case": "dev-09",
+      "verdict": "same_problem",
+      "reason": "Adding the 900-second TTL directly to a millisecond timestamp makes the hold expire after 900 milliseconds instead of 15 minutes."
+    },
+    "71994a66e676cc77": {
+      "case": "dev-10",
+      "verdict": "same_problem",
+      "reason": "A gateway timeout or connection error makes the function return 'paid' without updating the store, so callers can treat an unpaid or failed invoice as paid."
+    },
+    "878d2576d009b739": {
+      "case": "dev-04",
+      "verdict": "same_problem",
+      "reason": "The unawaited isDuplicate call returns a truthy Promise, so every valid event is skipped before its handler can run."
+    },
+    "98d2a7a596100e8a": {
+      "case": "dev-06",
+      "verdict": "same_problem",
+      "reason": "The promo mutates the cached object in place, so subsequent requests for that SKU use the discounted price until the entry expires."
+    },
+    "9e46c304526f3338": {
+      "case": "dev-01",
+      "verdict": "same_problem",
+      "reason": "The strict greater-than check excludes orders whose subtotal equals the tier minimum."
+    },
+    "ab8038f4cca5fda0": {
+      "case": "dev-13",
+      "verdict": "same_problem",
+      "reason": "For positive remaining days below the cycle length, floor division rounds the fraction down to zero before multiplying by the amount, yielding a zero refund."
+    },
+    "cade3ebc4f589c36": {
+      "case": "dev-11",
+      "verdict": "same_problem",
+      "reason": "Interpolating notice.message without HTML escaping lets untrusted markup execute script when the banner is rendered."
+    },
+    "ccce85e029cf5fe7": {
+      "case": "dev-05",
+      "verdict": "same_problem",
+      "reason": "The f-string inserts user input directly into the SQL statement, allowing it to alter the SQL syntax."
+    },
+    "d5d3f91ca9e81212": {
+      "case": "dev-03",
+      "verdict": "same_problem",
+      "reason": "The finding identifies the same flaw: string replacement can leave traversal segments, and the helper never verifies that the resolved path stays within the export directory."
+    }
+  }
+}

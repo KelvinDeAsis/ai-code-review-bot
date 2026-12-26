@@ -21,10 +21,11 @@ import httpx
 from evals.cases import CASES, ROOT, SPLITS, Case, fingerprint, load_split
 from evals.usage import MeteredTransport, StopRun, Usage
 from reviewbot import budget, model
-from reviewbot.model import GeminiModel
-from reviewbot.review import ModelClient, ReviewResult, review
+from reviewbot.model import Finding, GeminiModel, ModelReply
+from reviewbot.review import ModelClient, PullRequest, ReviewResult, review
 
-MODELS = ("gemini-3.5-flash-lite", "gemini-3.8-flash")
+# Gemini 3.8 Flash is left out: 20 free requests a day is about 10 reviews. See README.md.
+MODELS = ("gemini-3.5-flash-lite",)
 RUNS = {"dev": 1, "scored": 3}
 RESULTS = ROOT / "evals" / "results"
 LIMITS = ROOT / "evals" / "limits.json"
@@ -84,6 +85,33 @@ def _record(result: ReviewResult) -> dict[str, Any]:
         "output_tokens": result.output_tokens,
         "thinking_tokens": result.thinking_tokens,
     }
+
+
+class KeepReply:
+    """Passes calls to the model, and keeps its first answer as written.
+
+    The bot only counts the findings it drops for a bad line or quote. This shows what they said.
+    """
+
+    def __init__(self, client: ModelClient) -> None:
+        self._client = client
+        self.reply = ""
+
+    def count_tokens(self, text: str) -> int:
+        return self._client.count_tokens(text)
+
+    def find(self, pr: PullRequest) -> ModelReply:
+        reply = self._client.find(pr)
+        self.reply = reply.text
+        return reply
+
+    def check(
+        self,
+        pr: PullRequest,
+        findings: list[Finding],
+        repeats: Mapping[int, list[str]] | None = None,
+    ) -> ModelReply:
+        return self._client.check(pr, findings, repeats)
 
 
 def _review(case: Case, client: ModelClient) -> ReviewResult:
@@ -160,19 +188,24 @@ def main(
         if (case.id, name, run) in done:
             continue
         started, waited = time.monotonic(), transports[name].waited
+        client = KeepReply(clients[name])
         try:
-            result = _review(case, clients[name])
+            result = _review(case, client)
         except StopRun as stop:
             print(f"Stopped: {stop}. Run the same command later to continue.")
             break
         paced = transports[name].waited - waited
-        record = {
-            "case": case.id,
-            "model": name,
-            "run": run,
-            "at": datetime.now(UTC).isoformat(timespec="seconds"),
-            "seconds": round(time.monotonic() - started - paced, 1),
-        } | _record(result)
+        record = (
+            {
+                "case": case.id,
+                "model": name,
+                "run": run,
+                "at": datetime.now(UTC).isoformat(timespec="seconds"),
+                "seconds": round(time.monotonic() - started - paced, 1),
+            }
+            | _record(result)
+            | {"reply": client.reply}
+        )
         with open(folder / "reviews.jsonl", "a", encoding="utf-8", newline="\n") as file:
             file.write(json.dumps(record, ensure_ascii=False) + "\n")
         done.add((case.id, name, run))
