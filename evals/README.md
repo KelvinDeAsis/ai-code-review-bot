@@ -59,6 +59,23 @@ Fixed before any scored run.
   only the 11 unfinished reviews once more. `results/scored-retry` holds that rerun next to copies
   of the finished reviews. `results/scored` stays the main score.
 
+## Results
+
+Gemini 3.5 Flash-Lite, 45 scored cases, 3 runs each:
+
+| | Problems caught (95% interval) | False alarms per pull request | Reviews finished |
+|---|---|---|---|
+| [First attempt, the main score](results/scored/report.md) | 74% (61% to 86%) | 0.03 (4 in 124) | 92% |
+| [With the 11 unfinished reviews rerun](results/scored-retry/report.md) | 77% (64% to 89%) | 0.03 (4 in 135) | 100% |
+
+What to know before trusting them:
+
+- The cases are made up. Gemini Helium wrote them and GPT-6.2 Sol corrected them.
+- The owner checked 10 of the 45 scored cases by hand and found all 10 correct.
+- The AI agent that led an earlier stage of the project saw one-line summaries of scored-07 and
+  scored-39 before the bot was tuned. Both cases were edited afterwards.
+- The prompt was tuned on 15 other cases. The final version caught 85% of the problems there.
+
 ## Running it
 
 1. Add the repository secret `GEMINI_API_KEY`. Fill in `limits.json` from
