@@ -146,9 +146,10 @@ def grade_case(
 ) -> dict[str, dict[str, str]]:
     text = ask(build_prompt(case, list(findings.values())))
     try:
-        grades = {grade["id"]: grade for grade in json.loads(text)["grades"]}
+        given = json.loads(text)["grades"]
+        grades = {grade["id"]: grade for grade in given}
         chosen = [grades[number] for number in range(1, len(findings) + 1)]
-        if len(grades) != len(findings) or any(g["verdict"] not in VERDICTS for g in chosen):
+        if len(given) != len(findings) or any(g["verdict"] not in VERDICTS for g in chosen):
             raise ValueError
     except (ValueError, KeyError, TypeError):
         raise GraderError("the grader's answer was not valid") from None

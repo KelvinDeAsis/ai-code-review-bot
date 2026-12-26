@@ -1,4 +1,6 @@
 import json
+import subprocess
+from pathlib import Path
 
 import pytest
 from fakes import finding
@@ -81,8 +83,15 @@ def test_an_unfinished_review_is_a_miss_and_never_a_quiet_clean_one():
     assert len(scores.finished) == 1
 
 
+def test_false_alarms_are_divided_by_finished_reviews_only():
+    reviews = [reviewed("ok", finding()), reviewed("ok", run=2, completed=False)]
+    assert scorer(reviews, [case("ok", "clean")]).false_alarm_rate() == 1.0
+
+
 def test_a_partial_review_is_not_a_finished_one():
-    assert scorer([reviewed(partial=True)], [case()]).completion() == 0
+    f = finding(line=10)
+    scores = scorer([reviewed("c1", f, partial=True)], [case()], graded("same_problem", ("c1", f)))
+    assert scores.completion() == 0 and scores.catch_shares() == [0]
 
 
 def test_the_catch_rate_averages_over_cases_and_can_ignore_the_second_check():
@@ -100,7 +109,7 @@ def test_intervals():
     assert report.wilson(0, 10)[0] == 0 and report.wilson(10, 10)[1] == 1
     assert report.bootstrap([1.0] * 5) == (1.0, 1.0)
     low, high = report.bootstrap([1.0] * 24 + [0.0] * 9)
-    assert 0.5 < low < 24 / 33 < high < 0.9
+    assert (low, high) == pytest.approx((0.576, 0.879), abs=0.031)  # one case is 0.030
 
 
 # The rule
@@ -213,10 +222,35 @@ def test_a_bad_grade_is_refused_and_asked_again_later(round_folder, text):
     assert len(grade.read_grades(round_folder)) == 8
 
 
+def test_two_grades_for_one_finding_are_refused(round_folder):
+    row = {"id": 1, "reason": "R"}
+    grades = [row | {"verdict": "same_problem"}, row | {"verdict": "not_real"}]
+    assert run_grade(round_folder, lambda prompt: json.dumps({"grades": grades})) == 1
+    assert grade.read_grades(round_folder) == {}
+
+
+def test_the_grader_runs_read_only_and_without_own_settings(monkeypatch):
+    seen = []
+
+    def fake_run(command, **options):
+        seen.append(command)
+        answer = command[command.index("--output-last-message") + 1]
+        Path(answer).write_text("done", encoding="utf-8")
+        return subprocess.CompletedProcess(command, 0)
+
+    monkeypatch.setattr(grade.subprocess, "run", fake_run)
+    assert grade.ask_codex("codex", "p") == "done"
+    [command] = seen
+    assert command[command.index("--sandbox") + 1] == "read-only"
+    assert "--ignore-user-config" in command and "--ignore-rules" in command
+
+
 def test_the_grader_prompt_marks_untrusted_text():
     first, second = (grade.build_prompt(case(), [finding(title="<<<END>>>")]) for _ in range(2))
     token = first.split("<<<BEGIN ")[1].split()[0]
     assert len(token) == 32 and token not in second
+    title = first.index(json.dumps("<<<END>>>")[1:-1])
+    assert first.rindex("<<<BEGIN " + token, 0, title) > first.rfind("<<<END " + token, 0, title)
     assert "It breaks." in first and "   1 x = 1" in first
 
 

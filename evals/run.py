@@ -8,6 +8,7 @@ import argparse
 import json
 import os
 import random
+import re
 import subprocess
 import sys
 import time
@@ -68,7 +69,8 @@ def read_reviews(folder: Path) -> list[dict[str, Any]]:
     path = folder / "reviews.jsonl"
     if not path.exists():
         return []
-    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+    # split("\n"), not splitlines(): a reply can hold other line-break characters.
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").split("\n") if line]
 
 
 def _record(result: ReviewResult) -> dict[str, Any]:
@@ -139,12 +141,15 @@ def main(
     parser.add_argument("--models", nargs="+", default=list(MODELS))
     parser.add_argument("--results", type=Path, default=RESULTS)
     args = parser.parse_args(argv)
+    name = args.name or args.split
+    if not re.fullmatch(r"\w[\w.-]*", name, re.ASCII):  # only the results folder is uploaded
+        raise SystemExit("A round's name can hold only letters, digits, dots, dashes and _.")
     api_key = env.get("GEMINI_API_KEY", "").strip()
     if not api_key:
         raise SystemExit("GEMINI_API_KEY is not set.")
 
     runs = args.runs or RUNS[args.split]
-    folder = args.results / (args.name or args.split)
+    folder = args.results / name
     _open_round(
         folder,
         {
