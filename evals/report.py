@@ -91,13 +91,15 @@ class Scorer:
     ) -> list[float]:
         """For each case with a problem, the share of its runs that caught it.
 
-        A review that did not finish is a miss.
+        A review that did not finish, or covered only part of the change, is a miss.
         """
         runs: dict[str, list[bool]] = {}
         for review in self.reviews:
             case = self.cases[review["case"]]
             if case.answer and wanted(case):
-                runs.setdefault(case.id, []).append(self.caught(review, stage))
+                runs.setdefault(case.id, []).append(
+                    not review["partial"] and self.caught(review, stage)
+                )
         return [mean(hits) for hits in runs.values()]
 
 

@@ -1,6 +1,7 @@
 """Turn a ReviewResult into GitHub text. Everything the model or the PR wrote is untrusted."""
 
 import re
+from hashlib import sha256
 from typing import Any
 
 from reviewbot.model import Finding
@@ -12,7 +13,9 @@ LIST_LIMIT = 20
 REPORT_LIMIT = 60_000  # GitHub rejects a comment over 65,536 characters
 MARKER = "<!-- ai-code-review-bot -->"
 # Only right after the marker: further down, the comment can quote code from the pull request.
-_REVIEWED = re.compile(re.escape(MARKER) + r"\r?\n<!-- reviewed: ([0-9a-f]{40,64}) -->\r?\n")
+_REVIEWED = re.compile(
+    re.escape(MARKER) + r"\r?\n<!-- reviewed: ([0-9a-f]{40,64}) base: ([0-9a-f]{16}) -->\r?\n"
+)
 # What _finding_text writes. The title and the failure are one line each.
 _FINDING = re.compile(
     r"\*\*[A-Z][a-z]+ (?P<category>bug|security): [^\n]*\*\*\n\n[^\n]*\n\n"
@@ -70,10 +73,22 @@ def read_finding(path: str, body: str) -> EarlierComment | None:
     return EarlierComment(path, match["category"], match["evidence"], text)
 
 
-def last_reviewed(body: str) -> str:
-    """The commit a status comment says was the last one fully reviewed, or an empty string."""
+def _base_id(base: str) -> str:
+    """The base branch as plain hex: a branch name can hold text that would end the HTML comment."""
+    return sha256(base.encode()).hexdigest()[:16]
+
+
+def stored_commit(commit: str, base: str) -> str:
+    return f"<!-- reviewed: {commit} base: {_base_id(base)} -->\n"
+
+
+def last_reviewed(body: str, base: str) -> str:
+    """The last commit a status comment says was fully reviewed, or an empty string.
+
+    It only counts for the same base branch: against another one the pull request shows other lines.
+    """
     match = _REVIEWED.match(body)
-    return match[1] if match else ""
+    return match[1] if match and match[2] == _base_id(base) else ""
 
 
 def build_payload(result: ReviewResult, head_sha: str) -> dict[str, Any]:
@@ -157,7 +172,7 @@ def _report(
     if result.other_files:
         parts.append(f"Also not reviewed: {result.other_files} files of other types.")
     if result.file_limit:
-        parts.append("GitHub lists at most 3,000 files, so the rest were not reviewed.")
+        parts.append("GitHub did not list every changed file, so the rest were not reviewed.")
     if dropped := _dropped(result):
         parts.append(dropped)
     if duplicates := _duplicates(result):
@@ -204,10 +219,11 @@ def render_comment(
     note: str = "",
     list_findings: bool = False,
     reviewed: str = "",
+    base: str = "",
 ) -> str:
     """The status comment: the marker that identifies it, then the same report.
 
-    `reviewed` is the last fully reviewed commit, where the next review starts.
+    `reviewed` is the last commit fully reviewed against `base`, where the next review starts.
     """
-    stored = f"<!-- reviewed: {reviewed} -->\n" if reviewed else ""
+    stored = stored_commit(reviewed, base) if reviewed else ""
     return f"{MARKER}\n{stored}{_report(result, model, commit, note, list_findings)}"

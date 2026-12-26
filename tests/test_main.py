@@ -8,12 +8,17 @@ from fakes import PATCH, FakeModel, finding
 from reviewbot.__main__ import MAX_CONTENT_FILES, main, skip_reason
 from reviewbot.diff import parse_patch
 from reviewbot.model import GeminiModel
-from reviewbot.post import MARKER, last_reviewed
+from reviewbot.post import MARKER, last_reviewed, stored_commit
+from reviewbot.review import ChangedFile
 
 KEY = "AIza-secret-key"
 TOKEN = "ghs_secret_token"
 HEAD = "abc123def456" + "0" * 28
 LAST = "1a2b3c4d5e6f" + "0" * 28
+
+
+def stored(body, base="main"):
+    return last_reviewed(body, base)
 
 
 def event(**changes):
@@ -108,7 +113,9 @@ class Run:
         self.truncated = False
         self.tree_status = 200
         self.blobs = {"b1": SOURCE}
-        self.changed_files = None
+        self.changed_files = None  # None: as many as GitHub lists
+        self.private = [False]  # what GitHub says at each read; the event can be older
+        self.bases = ["main"]  # the base branch at each read; the last one stays
         self.comments: list[dict] = []
         self.comment_status = 201
         self.review_comments: list[dict] = []
@@ -174,9 +181,15 @@ class Run:
         head = self.heads.pop(0) if len(self.heads) > 1 else self.heads[0]
         if isinstance(head, int):
             return httpx.Response(head, json={})
-        pull = {"title": "Add mean", "body": None, "head": {"sha": head}}
-        if self.changed_files is not None:
-            pull["changed_files"] = self.changed_files
+        base = self.bases.pop(0) if len(self.bases) > 1 else self.bases[0]
+        private = self.private.pop(0) if len(self.private) > 1 else self.private[0]
+        pull = {
+            "title": "Add mean",
+            "body": None,
+            "head": {"sha": head},
+            "base": {"ref": base, "repo": {"private": private}},
+            "changed_files": self.changed_files or len(self.files),
+        }
         return httpx.Response(200, json=pull)
 
     def fetched(self, kind):
@@ -253,6 +266,34 @@ def test_private_repository_calls_nothing(tmp_path):
     run = Run(tmp_path, event_data=private_event(PRIVATE))
     assert (run.code, run.requests, run.built) == (0, [], [])
     assert "allow-private-repos" in run.summary
+
+
+@pytest.mark.parametrize("private", [True, None])
+def test_a_repository_made_private_after_the_event_is_not_read(tmp_path, private):
+    run = Run(tmp_path, private=[private])
+    assert (run.code, run.posted, run.written, run.built) == (0, [], [], [])
+    assert "allow-private-repos" in run.summary
+    assert not [r for r in run.requests if r.url.path.endswith("/files")]
+
+
+@pytest.mark.parametrize(
+    ("change", "expected"),
+    [
+        ({"private": [False, True]}, "allow-private-repos"),
+        ({"heads": [HEAD, "f" * 40]}, "newer commit was pushed"),
+        ({"bases": ["main", "release"]}, "base branch changed"),
+    ],
+)
+def test_nothing_is_sent_when_something_changed_while_reading(tmp_path, change, expected):
+    run = Run(tmp_path, **change)
+    assert (run.code, run.posted, run.written, run.model.requests) == (0, [], [], [])
+    assert run.requests[-1].url.path == "/repos/o/r/pulls/7"  # after the files, not before
+    assert "/repos/o/r/git/blobs/b1" in [r.url.path for r in run.requests]
+    assert expected in run.summary
+
+
+def test_a_repository_made_private_is_reviewed_when_allowed(tmp_path):
+    assert len(Run(tmp_path, private=[True], allow="true").posted) == 1
 
 
 def test_allowed_private_repository_is_reviewed(tmp_path):
@@ -465,6 +506,14 @@ def test_the_github_file_limit(tmp_path, changed_files, partial):
     assert ("Partly reviewed" in body) is partial
 
 
+def test_a_file_github_did_not_list_makes_the_review_partial(tmp_path):
+    run = Run(tmp_path, changed_files=2, model=FakeModel())
+    [(_, _, body)] = run.written
+    assert "Partly reviewed" in body and "No problems found" not in body
+    assert "did not list every changed file" in body
+    assert stored(body) == ""
+
+
 def test_end_to_end_with_context_and_counting(tmp_path):
     def google(request):
         if request.url.path.endswith(":countTokens"):
@@ -494,8 +543,8 @@ def compared(*files, base=LAST):
     return {"merge_base_commit": {"sha": base}, "files": list(files)}
 
 
-def reviewed_comment(sha=LAST, **changes):
-    return bot_comment(555, body=f"{MARKER}\n<!-- reviewed: {sha} -->\nold", **changes)
+def reviewed_comment(sha=LAST, base="main", **changes):
+    return bot_comment(555, body=f"{MARKER}\n{stored_commit(sha, base)}old", **changes)
 
 
 def second_push(tmp_path, **changes):
@@ -509,12 +558,16 @@ def second_push(tmp_path, **changes):
     return Run(tmp_path, **options | changes)
 
 
+def patched_file(patch):
+    return ChangedFile("app.py", patch)
+
+
 def added_lines(file):
     return [line.number for line in parse_patch(file.patch) if line.marker == "+"]
 
 
 def test_a_complete_review_stores_the_commit(tmp_path):
-    assert last_reviewed(Run(tmp_path).written[0][2]) == HEAD
+    assert stored(Run(tmp_path).written[0][2]) == HEAD
 
 
 def test_a_second_push_reviews_only_the_new_lines(tmp_path):
@@ -532,7 +585,7 @@ def test_a_second_push_reviews_only_the_new_lines(tmp_path):
     assert file.content == TWO_PUSHES_SOURCE  # the functions around the change are still shown
     assert [c["line"] for c in run.posted[0]["comments"]] == [6]  # line 1 is outside the push
     [(method, _, body)] = run.written
-    assert method == "PATCH" and last_reviewed(body) == HEAD
+    assert method == "PATCH" and stored(body) == HEAD
     assert "Possible problems found in the changes since `1a2b3c4`: 1." in body
 
 
@@ -564,7 +617,7 @@ def test_a_push_with_nothing_new_to_review_calls_no_model(tmp_path, files):
     assert run.model.requests == []
     body = run.written[0][2]
     assert "Nothing to review in the changes since `1a2b3c4`." in body
-    assert last_reviewed(body) == HEAD
+    assert stored(body) == HEAD
 
 
 def test_a_file_whose_new_changes_github_left_out_is_reviewed_whole(tmp_path):
@@ -603,7 +656,7 @@ def test_everything_is_reviewed_when_the_new_changes_cannot_be_told(tmp_path, ch
     body = run.written[0][2]
     assert "Possible problems found: 1." in body and "since" not in body
     assert "Partly reviewed" not in body
-    assert last_reviewed(body) == HEAD
+    assert stored(body) == HEAD
 
 
 def test_299_compared_files_are_all_there_are(tmp_path):
@@ -617,6 +670,25 @@ def test_a_commit_that_was_fully_reviewed_is_skipped(tmp_path, capsys):
     assert (run.code, run.posted, run.written, run.built) == (0, [], [], [])
     assert "already fully reviewed" in run.summary
     assert capsys.readouterr().out.startswith("::notice::Skipped: this commit was already")
+
+
+def test_the_same_commit_is_reviewed_again_after_the_base_branch_changes(tmp_path):
+    run = Run(tmp_path, comments=[reviewed_comment(HEAD, base="release")])
+    [(_, _, body)] = run.written
+    assert len(run.posted) == 1
+    assert stored(body) == HEAD and stored(body, "release") == ""
+
+
+def test_a_second_push_after_the_base_branch_changed_is_a_full_review(tmp_path):
+    run = second_push(tmp_path, comments=[reviewed_comment(base="release")])
+    assert not [r for r in run.requests if "/compare/" in r.url.path]
+    assert added_lines(run.sent[0]) == added_lines(patched_file(TWO_PUSHES))
+
+
+def test_a_base_branch_changed_during_the_review_posts_nothing(tmp_path):
+    run = Run(tmp_path, bases=["main", "main", "release"])
+    assert (run.code, run.posted, run.written) == (0, [], [])
+    assert "base branch changed" in run.summary
 
 
 OVERLOADED = httpx.Response(500, json={"error": {"code": "api_error", "message": "m"}})
@@ -643,14 +715,14 @@ def test_a_review_that_is_not_complete_keeps_the_old_commit(tmp_path, changes, e
     assert (method, path) == ("PATCH", "/issues/comments/555")
     assert expected in body and expected in run.summary
     assert "No problems found" not in body
-    assert last_reviewed(body) == LAST
+    assert stored(body) == LAST
 
 
 @pytest.mark.parametrize(("changes", "expected"), NOT_COMPLETE.values(), ids=NOT_COMPLETE)
 def test_a_first_review_that_is_not_complete_stores_no_commit(tmp_path, changes, expected):
     [(method, _, body)] = second_push(tmp_path, comments=[], **changes).written
     assert method == "POST" and expected in body
-    assert last_reviewed(body) == "" and "<!-- reviewed" not in body
+    assert stored(body) == "" and "<!-- reviewed" not in body
 
 
 def test_findings_of_a_rejected_review_come_back_on_the_next_run(tmp_path):
@@ -667,7 +739,7 @@ def test_findings_of_a_rejected_review_come_back_on_the_next_run(tmp_path):
     "model", [FakeModel(finding()), FakeModel(), FakeModel(status="incomplete")]
 )
 def test_a_moved_head_posts_nothing(tmp_path, capsys, model):
-    run = Run(tmp_path, model=model, heads=[HEAD, "f" * 40], comments=[reviewed_comment()])
+    run = Run(tmp_path, model=model, heads=[HEAD, HEAD, "f" * 40], comments=[reviewed_comment()])
     assert (run.code, run.posted, run.written) == (0, [], [])
     assert len(run.model.requests) == 1
     assert "newer commit was pushed" in run.summary
@@ -676,11 +748,11 @@ def test_a_moved_head_posts_nothing(tmp_path, capsys, model):
 
 
 def test_nothing_is_posted_when_the_head_cannot_be_read_again(tmp_path):
-    run = Run(tmp_path, heads=[HEAD, 502], comments=[reviewed_comment()])
+    run = Run(tmp_path, heads=[HEAD, HEAD, 502], comments=[reviewed_comment()])
     assert run.posted == []
     [(_, _, body)] = run.written
     assert "did not finish" in body and "HTTP 502" in body
-    assert last_reviewed(body) == LAST
+    assert stored(body) == LAST
 
 
 def posted_comments(run, **changes):
@@ -706,7 +778,7 @@ def test_a_repeated_finding_is_counted_and_not_posted(tmp_path):
     body = run.written[0][2]
     assert "No new problems found." in body
     assert "Not repeated: 1 already in an earlier comment." in body
-    assert last_reviewed(body) == HEAD
+    assert stored(body) == HEAD
 
 
 def test_a_different_bug_on_the_same_line_is_posted(tmp_path):

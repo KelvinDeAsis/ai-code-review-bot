@@ -30,12 +30,13 @@ runs:
 
     # Both steps run from the action's own folder, so nothing in the caller's workspace
     # can be imported.
+    # --force-reinstall: pip does not check the hash of a package an earlier step installed.
     - name: Install dependencies
       shell: bash
       working-directory: ${{ github.action_path }}
       env:
         PYTHON: ${{ steps.python.outputs.python-path }}
-      run: '"$PYTHON" -I -m pip install --disable-pip-version-check --require-hashes -r requirements.txt'
+      run: '"$PYTHON" -I -m pip install --disable-pip-version-check --force-reinstall --require-hashes -r requirements.txt'
 
     - name: Review the pull request
       shell: bash

@@ -7,7 +7,6 @@ import httpx
 
 PAGE_SIZE = 100
 MAX_PAGES = 30  # GitHub lists at most 3,000 files for a pull request
-MAX_FILES = PAGE_SIZE * MAX_PAGES
 MAX_COMPARED_FILES = 300  # GitHub lists at most this many for a comparison
 
 

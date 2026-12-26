@@ -1,11 +1,12 @@
 import json
+import shutil
 from datetime import UTC, datetime
 
 import httpx
 import pytest
 from fakes import finding, verdicts_text
 
-from evals import run
+from evals import cases, run
 from evals.cases import CASES, SPLITS, fingerprint, load_case, load_split
 from evals.usage import MeteredTransport, StopRun, Usage
 from reviewbot.diff import right_side_lines
@@ -203,6 +204,38 @@ def test_a_limit_stops_without_recording_and_the_round_continues_later(tmp_path,
     assert len(saved(tmp_path)) == 4
 
 
+def test_unusual_line_breaks_in_a_reply_do_not_break_the_round(tmp_path, root):
+    odd = finding(failure="a\u2028b\u2029c\x85d")
+    start(tmp_path, root, lambda r: gemini(json.dumps({"findings": [odd]}, ensure_ascii=False)))
+    reviews = saved(tmp_path)
+    assert len(reviews) == 4 and "\u2028" in reviews[0]["reply"]
+
+
+@pytest.mark.parametrize("name", ["../elsewhere", "a/b", "a\\b", "..", ".hidden", "/tmp/x", "a b"])
+def test_a_round_name_cannot_leave_the_results_folder(tmp_path, root, name):
+    with pytest.raises(SystemExit):
+        start(tmp_path, root, answer, "--name", name)
+    assert not (tmp_path / "results").exists() and not (tmp_path / "elsewhere").exists()
+
+
+def test_the_key_is_never_saved_or_printed(tmp_path, root, capsys):
+    def echo(request):
+        return httpx.Response(500, json={"error": {"code": "x", "message": "bad key: key-123"}})
+
+    path = tmp_path / "limits.json"
+    path.write_text('{"models": {}}', encoding="utf-8")
+    run.main(
+        ["dev", "--results", str(tmp_path / "results")],
+        env={"GEMINI_API_KEY": "key-123"},
+        transport=httpx.MockTransport(echo),
+        sleep=lambda seconds: None,
+        cases_root=root,
+        limits_path=path,
+    )
+    files = [p.read_text(encoding="utf-8") for p in (tmp_path / "results").rglob("*.*")]
+    assert files and not any("key-123" in text for text in [*files, capsys.readouterr().out])
+
+
 def test_an_unfinished_review_is_recorded_and_five_in_a_row_stop_the_run(tmp_path, root, capsys):
     start(tmp_path, root, lambda r: gemini("not json"), "--runs", "2")
     reviews = saved(tmp_path)
@@ -225,6 +258,25 @@ def test_a_round_refuses_to_continue_after_a_change(tmp_path, root):
         start(tmp_path, root)
     with pytest.raises(SystemExit, match="different runs"):
         start(tmp_path, root, answer, "--runs", "2")
+
+
+def test_a_round_refuses_to_continue_with_other_settings(tmp_path, root, monkeypatch):
+    start(tmp_path, root)
+    monkeypatch.setattr(run.model, "MAX_TOKENS", 1)
+    with pytest.raises(SystemExit, match="different settings"):
+        start(tmp_path, root)
+
+
+def test_the_fingerprint_follows_the_bot(root, tmp_path, monkeypatch):
+    copy = tmp_path / "copy"
+    shutil.copytree(cases.ROOT / "src", copy / "src")
+    shutil.copy(cases.ROOT / "requirements.txt", copy)
+    monkeypatch.setattr(cases, "ROOT", copy)
+    first = fingerprint("dev", root)
+    (copy / "src" / "reviewbot" / "model.py").write_text("changed", encoding="utf-8")
+    second = fingerprint("dev", root)
+    (copy / "requirements.txt").write_text("changed", encoding="utf-8")
+    assert len({first, second, fingerprint("dev", root)}) == 3
 
 
 def test_the_log_never_says_what_was_found(tmp_path, root, capsys):
